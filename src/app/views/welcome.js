@@ -64,8 +64,8 @@ export function renderWelcome(root, onDone, extra = {}) {
           ${(cur.p || []).map(x => `<p style="text-align:left;margin:0 0 10px">${esc(x)}</p>`).join('')}
           ${cur.link ? `<p style="text-align:left"><a href="${cur.link[0]}" target="_blank" rel="noopener">${esc(cur.link[1])}</a></p>` : ''}`}
         <div style="display:flex;justify-content:center;gap:6px;margin:14px 0">${Array.from({ length: total }, (_, k) => `<i style="width:8px;height:8px;border-radius:50%;background:${k === i ? 'var(--gold,#d9a63c)' : 'var(--line,#c8d4de)'}"></i>`).join('')}</div>
-        <div style="display:flex;gap:8px">${i ? `<button class="btn ghost" id="wl-back">${L('Back', 'Balik')}</button>` : ''}<button class="btn gold" id="wl-next" style="flex:1" ${last && !agreed ? 'disabled' : ''}>${last ? L('Continue to scan my QR card', 'Padayon sa pag-scan sa akong QR card') : L('Next', 'Sunod')}</button></div>
-        ${i === 0 ? `<p style="margin:14px 0 0"><a href="#" id="wl-have">${L('I already have an account. Sign in', 'Naa na koy account. Mag-sign in')}</a></p>` : ''}
+        <div style="display:flex;gap:8px">${i ? `<button class="btn ghost" id="wl-back">${L('Back', 'Balik')}</button>` : ''}<button class="btn gold" id="wl-next" style="flex:1" ${last && !agreed ? 'disabled' : ''}>${last ? (extra.signedIn ? L('I agree. Continue', 'Musugot ko. Padayon') : L('Continue to scan my QR card', 'Padayon sa pag-scan sa akong QR card')) : L('Next', 'Sunod')}</button></div>
+        ${i === 0 && !extra.signedIn ? `<p style="margin:14px 0 0"><a href="#" id="wl-have">${L('I already have an account. Sign in', 'Naa na koy account. Mag-sign in')}</a></p>` : ''}
         ${extra.guest && i === 0 ? `<p style="margin:6px 0 0;font-size:.9rem"><a href="#" id="wl-guest">${L('Parent or visitor with a guest code', 'Ginikanan o bisita nga naay guest code')}</a> · <a href="#/staff">${L('Officer sign in', 'Sign in sa officer')}</a></p>` : ''}
       </div></main>`;
     root.querySelector('#wl-lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); draw(); };
