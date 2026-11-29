@@ -30,7 +30,7 @@ const TABS = [
   { id: 'directives', label: 'Directives', load: () => import('./directives.js').then(m => m.mountDirectives), roles: ['mayor', 'vice_mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'general_marshal', 'dept_marshal'] },
   { id: 'report', label: 'Report up', load: () => import('./classreport.js').then(m => m.mountClassReport), roles: ['mayor'] },
   { id: 'receipts', label: 'Received', load: () => import('./receipts.js').then(m => m.mountReceipts), roles: ['secretary', 'vp_internal'] },
-  { id: 'procurement', label: 'Procurement', load: () => import('./procurement.js').then(m => m.mountProcurement), roles: ['vp_internal', 'vp_external', 'secretary', 'treasurer', 'mayor'] },
+  { id: 'procurement', label: 'Initiatives', load: () => import('./procurement.js').then(m => m.mountProcurement), roles: ['vp_internal', 'vp_external', 'secretary', 'treasurer', 'mayor'] },
   { id: 'treqs', label: 'Requests to Treasurer', load: () => import('./treqs.js').then(m => m.mountTreqs), roles: ['class_treasurer', 'treasurer', 'auditor', 'mayor'] },
   { id: 'batches', label: 'Cash batches', load: () => import('./batches.js').then(m => m.mountBatches), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'auditor', 'mayor'] },
   { id: 'statements', label: 'Statements', load: () => import('./statements.js').then(m => m.mountStatements), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'vp_external', 'auditor', 'mayor'] },

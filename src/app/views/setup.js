@@ -54,6 +54,7 @@ export const STEPS = [
   { v: 'v79', file: 'v79_chain_of_command_2.sql', does: 'Line of authority, round two: system health and security pages belong to the SAILS President and VPs, only the President or VP Internal adds sections, the SAILS Secretary answers record requests, and PIN resets stay in the Class Mayor\u2019s own class', check: mark('v79') },
   { v: 'v80', file: 'v80_student_access.sql', does: 'Student onboarding: welcome and rules, QR card scan, then approval by the SAILS VP Internal and the President before a student can set a PIN. Adds the Student access and Request log tabs', check: mark('v80') },
   { v: 'v81', file: 'v81_watchdog_weekly.sql', does: 'The system check no longer reports the weekly summary and the Friday class-report nudge as late a day after they run', check: mark('v81') },
+  { v: 'v83', file: 'v83_initiative_updates.sql', does: 'The VP Internal can post updates on any SAILS initiative or activity, not only purchases', check: mark('v83') },
   { v: 'v70', file: 'v70_periods_by_class.sql', does: 'Line of Authority step 3b: every class has its own period and month close; students see their own class only', check: mark('v70') },
   { v: 'v43', file: 'v43_line_of_authority.sql', does: 'The President decides on what the VPs and Secretary send up, and no longer works inside the VP desks', check: null },
   { v: 'v42', file: 'v42_coa.sql', does: 'Calendar of Activities: the SAILS Secretary drafts from council minutes, the SAILS President approves, students see a live calendar', check: table('v2_coa') },

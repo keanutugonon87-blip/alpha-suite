@@ -4,12 +4,14 @@ import { sb, db, esc, fmtDate, fmtDateTime, toast, modal, resizeImage, blobToDat
    Shared by the Class Mayor's SAILS Report tab and the VP Internal's class screen. Run supabase/v61_class_treasurer_progress.sql once. */
 export const ITEMS = { nameplate: 'Nameplate', siglakas: 'Siglakas shirt' };
 export const STAGES = [['names', 'Collecting names and sizes'], ['payments', 'Collecting payments'], ['ordered', 'Order placed'], ['production', 'In production'], ['ready', 'Ready for pickup'], ['distributed', 'Distributed']];
+export const ACT_STAGES = [['planning', 'Planning'], ['preparing', 'Preparing'], ['ongoing', 'Happening now'], ['done', 'Done']];
+export const stagesFor = k => ACT_STAGES.some(s => s[0] === k) ? ACT_STAGES : STAGES;
 export const isProgress = a => a.kind === 'nameplate' || a.kind === 'siglakas';
 export const KIND = { funds: 'Class funds', activity: 'Activity', other: 'Other', ...ITEMS };
 const peso = n => '₱' + Number(n).toLocaleString('en-PH');
 
 export function progressBlock(a) {
-  const at = STAGES.findIndex(s => s[0] === a.stage), pct = a.qty_total ? Math.min(100, Math.round((a.qty_paid || 0) / a.qty_total * 100)) : null;
+  const STAGES = stagesFor(a.stage), at = STAGES.findIndex(s => s[0] === a.stage), pct = a.qty_total ? Math.min(100, Math.round((a.qty_paid || 0) / a.qty_total * 100)) : null;
   const money = a.target ? Math.min(100, Math.round((Number(a.amount) || 0) / Number(a.target) * 100)) : null;
   return `<div style="margin:8px 0 0">
     <div style="display:flex;gap:3px" aria-label="Stage ${at + 1} of ${STAGES.length}: ${esc(STAGES[at]?.[1] || '')}">${STAGES.map((s, i) => `<i style="flex:1;height:5px;border-radius:3px;background:${i <= at ? 'var(--gold, #d4a017)' : 'var(--line, #ddd)'}"></i>`).join('')}</div>
