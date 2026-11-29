@@ -259,7 +259,7 @@ export async function renderPublic(root) {
   const grouped = list => list.length ? [...byDay(list)].map(([d, es]) => `<div class="dayhead">${esc(d)}</div>${es.map(entryRow).join('')}`).join('') : `<div class="empty"><b>${t('noentries')}</b>${t('noentriesd')}</div>`;
 
   /* CBL Article XVI: the official archive (Sections 1 and 2) and the data-protection notice (Sections 3 to 5) */
-  const CATS = [['CBL and amendments'], ['Membership records'], ['Election documents'], ['Minutes', 'minutes'], ['Resolutions', 'resolution'], ['Annual plans'], ['Accomplishment reports'], ['Financial reports'], ['Inventory and turnover documents']];
+  const CATS = [['CBL and amendments', 'cbl'], ['Membership records', 'membership'], ['Election documents', 'election'], ['Minutes', 'minutes'], ['Resolutions', 'resolution'], ['Annual plans', 'plan'], ['Accomplishment reports', 'accomplishment'], ['Financial reports', 'financial'], ['Inventory and turnover documents', 'inventory']];
   const tok = () => { try { return localStorage.getItem(ME) || null; } catch { return null; } };   // the QR-card token My Status already keeps on this phone
   const canAsk = () => ['student', 'officer'].includes(auth.kind) || !!tok();
   const age = d => Math.floor((Date.now() - new Date(d)) / 864e5);
@@ -439,7 +439,8 @@ export async function renderPublic(root) {
   async function load() {
     try {
       const opt = p => db(p).catch(() => []);
-      const [o, tr, ann, docs, mine, faq, coa, fund] = await Promise.all([db(sb.rpc('v2_public_officers')), db(sb.rpc('v2_public_treasury')), opt(sb.rpc('v2_public_announcements')), opt(sb.rpc('v2_public_documents')), opt(sb.rpc('v2_my_record_requests', { p_token: tok() })), opt(sb.rpc('v2_public_faq')), opt(sb.rpc('v2_public_coa')), opt(sb.rpc('v2_my_fund_requests', { p_token: tok() }))]);   // docs stay empty until the v30 SQL is run
+      const [o, tr, ann, docs0, mine, faq, coa, fund, arch] = await Promise.all([db(sb.rpc('v2_public_officers')), db(sb.rpc('v2_public_treasury')), opt(sb.rpc('v2_public_announcements')), opt(sb.rpc('v2_public_documents')), opt(sb.rpc('v2_my_record_requests', { p_token: tok() })), opt(sb.rpc('v2_public_faq')), opt(sb.rpc('v2_public_coa')), opt(sb.rpc('v2_my_fund_requests', { p_token: tok() })), opt(sb.rpc('v2_public_archive'))]);
+      const docs = [...(Array.isArray(arch) ? arch : []), ...(Array.isArray(docs0) ? docs0 : [])].sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));   // docs stay empty until the v30 SQL is run
       const first = !data; data = { off: o, tre: tr, ann, docs, mine: Array.isArray(mine) ? mine : [], faq: Array.isArray(faq) ? faq : [], coa: Array.isArray(coa) ? coa : [], fund: Array.isArray(fund) ? fund : [] }; announceNew(ann); if (first) pstate = await pushState(); if (first || (tab !== 'learn' && tab !== 'me')) paint();
     } catch (e) {
       if (!data) {   // no connection: still show the student's own saved status, if this phone has one
