@@ -174,16 +174,20 @@ export function makeQRCodes({ guard = false } = {}) {
     <div class="bar" style="margin-bottom:8px"><button class="btn gold sm" data-t="one">One student</button><button class="btn ghost sm" data-t="many">Batch</button></div>
     <div id="p1"><label>Student ID</label><input id="i1" placeholder="26-0000-000"><label>Full name</label><input id="n1"><label>Section / group</label><input id="s1"></div>
     <div id="pm" hidden><p class="muted" style="margin:0 0 6px">One student per line: <b>Student ID, Full name, Section</b> (commas or tabs — you can paste straight from Excel).</p>
-      <textarea id="bt" rows="8" placeholder="26-0001-001, Juan Dela Cruz, Section A"></textarea></div>
+      <input type="file" id="bf" accept=".csv,.tsv,.txt,text/csv,text/plain" style="margin-bottom:6px"><p class="muted" style="margin:0 0 6px;font-size:.85em">Or choose a CSV or text file. A first row like “Student ID, Name, Section” is skipped.</p>
+      <textarea id="bt" rows="8" placeholder="26-0001-001, Juan Dela Cruz, Section A"></textarea>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="ro" style="width:18px;height:18px"> Add to the roster only (make the cards later)</label></div>
     <button class="btn gold" id="go" style="width:100%;margin-top:12px">Make QR codes</button><div class="err" id="er"></div><div id="out"></div>`);
   let mode = 'one';
+  m.querySelector('#bf').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 500000) { m.querySelector('#er').textContent = 'That file is too large.'; return; } m.querySelector('#bt').value = await f.text(); m.querySelector('#er').textContent = ''; };
   m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { mode = b.dataset.t;
     m.querySelector('#p1').hidden = mode !== 'one'; m.querySelector('#pm').hidden = mode !== 'many';
     m.querySelectorAll('[data-t]').forEach(x => x.className = 'btn sm ' + (x === b ? 'gold' : 'ghost')); });
   m.querySelector('#go').onclick = async () => {
     const er = m.querySelector('#er'); er.textContent = '';
     const raw = mode === 'one' ? [[m.querySelector('#i1').value, m.querySelector('#n1').value, m.querySelector('#s1').value]]
-      : m.querySelector('#bt').value.split(/\r?\n/).map(l => l.split(/\t|,/).map(x => x.trim())).filter(r => r.some(Boolean));
+      : m.querySelector('#bt').value.split(/\r?\n/).map(l => l.split(/\t|,/).map(x => x.trim())).filter(r => r.some(Boolean)).filter((r, i) => !(i === 0 && /^(student\s*(id|no\.?|number)|id|no\.?)$/i.test(r[0] || '')));
+    const roOnly = mode === 'many' && m.querySelector('#ro').checked;
     const seen = new Set(), list = [], bad = [];
     raw.forEach((r, i) => { const [no, name, sec] = [r[0] || '', r[1] || '', r.slice(2).join(', ')];
       if (!no || !name) return bad.push(`Line ${i + 1}: needs a Student ID and a name`);
@@ -206,12 +210,13 @@ export function makeQRCodes({ guard = false } = {}) {
         if (!mem) { mem = { id: uuid(), full_name: r.name, student_no: r.no, section: r.sec || null, status: 'active' };
           await db(sb.from('v2_members').insert(mem)); added++; }
         else if (mem.full_name.toLowerCase() !== r.name.toLowerCase()) note.push(`${r.no}: kept roster name "${mem.full_name}" (you typed "${r.name}")`);
+        if (roOnly) continue;
         const code = await db(sb.rpc('v2_member_token', { p_member: mem.id }));
         cards.push({ mem, code, img: await brandedQR(code, 320, crest) });
       }
       cards.sort((a, b) => surnameKey(a.mem.full_name).localeCompare(surnameKey(b.mem.full_name)));
       const html = cards.map(c => cardHTML(c, crest)).join('');
-      m.querySelector('#out').innerHTML = `<p class="muted" style="margin-top:12px">${cards.length} card${cards.length === 1 ? '' : 's'} ready${added ? ` · ${added} new student${added === 1 ? '' : 's'} added to the roster` : ''}. Each code is private to that student — hand it over, don't post it.</p>
+      m.querySelector('#out').innerHTML = `<p class="muted" style="margin-top:12px">${roOnly ? `Roster updated: ${added} new student${added === 1 ? '' : 's'} added, ${list.length - added} already on the roster. No cards made yet.` : `${cards.length} card${cards.length === 1 ? '' : 's'} ready`}${roOnly ? '' : added ? ` · ${added} new student${added === 1 ? '' : 's'} added to the roster` : ''}${roOnly ? '' : '. Each code is private to that student — hand it over, don\'t post it.'}</p>
         ${note.length ? `<ul class="muted" style="font-size:.85em">${note.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${cards.length ? `<button class="btn gold" id="pr" style="width:100%;margin:8px 0">Print / save as PDF</button><style>${CARD_CSS}.qg{grid-template-columns:repeat(auto-fill,85.6mm);justify-content:start}</style><div class="qg" style="--ship:url(${ship})">${html}</div>` : ''}`;
       m.querySelector('#pr')?.addEventListener('click', () => printHTML('Student QR cards', `<style>${CARD_CSS}</style><div class="qg" style="--ship:url(${ship})">${html}</div>`, { plain: true }));
