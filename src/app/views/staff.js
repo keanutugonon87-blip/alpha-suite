@@ -34,6 +34,7 @@ const TABS = [
   { id: 'treqs', label: 'Requests to Treasurer', load: () => import('./treqs.js').then(m => m.mountTreqs), roles: ['class_treasurer', 'treasurer', 'auditor', 'mayor'] },
   { id: 'batches', label: 'Cash batches', load: () => import('./batches.js').then(m => m.mountBatches), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'auditor', 'mayor'] },
   { id: 'statements', label: 'Statements', load: () => import('./statements.js').then(m => m.mountStatements), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'vp_external', 'auditor', 'mayor'] },
+  { id: 'mayorfunds', label: 'Mayor fund requests', load: () => import('./classup.js').then(m => m.mountClassUp), roles: ['treasurer'] },
   { id: 'classup', label: 'Class Mayors', load: () => import('./classup.js').then(m => m.mountClassUp), roles: ['vp_internal'] },
   { id: 'vp', label: 'VP Desk', load: () => import('./vp.js').then(m => m.mountVp), roles: ['vp_internal', 'vp_external', 'vice_mayor'] },
   { id: 'office', label: 'Desk', load: () => import('./office.js').then(m => m.mountOffice), roles: ['secretary', 'auditor', 'pio', 'marshall', 'mayor'] },
@@ -153,7 +154,7 @@ export async function renderStaff(root, tabId) {
   }
   // Related screens share one menu entry (Money, Class, Admin) with buttons to switch between them. Old links to a single screen still land in the right place.
   if (mode === 'class') tabs = tabs.filter(t => !['docs', 'duties', 'accounts', 'roles', 'system'].includes(t.id));   // Admin belongs to the SAILS President
-  const HUBS = [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'duties', 'accounts', 'access', 'reqlog', 'roles', 'system']]];
+  const HUBS = [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'duties', 'accounts', 'access', 'reqlog', 'roles', 'system']]];
   for (const [hid, hlabel, ids] of HUBS) {
     const members = tabs.filter(t => ids.includes(t.id)); if (members.length < 2) continue;
     if (members.some(m => m.id === tabId)) { ctx.section = tabId; tabId = hid; }
@@ -166,7 +167,7 @@ export async function renderStaff(root, tabId) {
   const PRIMARY = 4, extra = tabs.length > PRIMARY + 1 ? tabs.slice(PRIMARY) : [], inMore = extra.some(t => t.id === cur.id);
   const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
   // The side menu (wide screens) is grouped, each group folds away, and the whole menu can shrink to icons. Both choices are remembered.
-  const GROUPS = [['Overview', ['home', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'duties', 'accounts', 'access', 'reqlog', 'roles', 'system']]];
+  const GROUPS = [['Overview', ['home', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'duties', 'accounts', 'access', 'reqlog', 'roles', 'system']]];
   const NK = 'alpha-nav-collapsed', GK = 'alpha-nav-groups', rd = k => { try { return localStorage.getItem(k); } catch { return null; } }, wr = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   let navCollapsed = rd(NK) === '1', shut = new Set((() => { try { return JSON.parse(rd(GK) || '[]'); } catch { return []; } })());
   const btn = t0 => `<button data-t="${t0.id}" title="${esc(tabLabel(t0))}" class="${t0.id === cur.id ? 'on' : ''}${extra.includes(t0) ? ' xtra' : ''}" ${t0.id === cur.id ? 'aria-current="page"' : ''}>${icon(t0.id)}<span>${tabLabel(t0)}</span>${t0.id === 'treasury' || t0.id === 'money' ? '<i class="badge" id="bdg" hidden></i>' : t0.id === 'home' ? '<i class="badge" id="bdh" hidden></i>' : ''}</button>`;
