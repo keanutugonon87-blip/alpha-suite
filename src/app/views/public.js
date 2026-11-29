@@ -151,7 +151,7 @@ function renderMe(host, opts = {}) {
     host.innerHTML = skeleton(2);
     try {
       const { data: d, error } = await sb.rpc('v2_access_request', { p_token: tk, p_rules: rulesAccepted() ? RULES_VERSION : '' }); if (error) throw error;
-      if (!d.ok) return setup(d.error === 'noid' ? Lx('Your Student ID is not on the system yet. Ask your Class Mayor to send it to the SAILS officers.', 'Wala pa sa sistema ang imong Student ID. Pangutana sa imong Class Mayor aron ipadala sa mga SAILS officer.') : Lx('This card is not active. Ask the SAILS Treasurer.', 'Dili aktibo kini nga card. Pangutana sa SAILS Treasurer.'));
+      if (!d.ok) return setup(d.error === 'noid' ? Lx('Your Student ID is not on the system yet. Ask your Class Mayor to send it to the SAILS officers.', 'Wala pa sa sistema ang imong Student ID. Pangutana sa imong Class Mayor aron ipadala sa mga SAILS officer.') : Lx('This card is not active. Ask the SAILS Secretary or VP Internal.', 'Dili aktibo kini nga card. Pangutana sa SAILS Secretary o VP Internal.'));
       putPend(tk);
       if (d.status === 'approved') return next();
       waiting(tk, d, next);

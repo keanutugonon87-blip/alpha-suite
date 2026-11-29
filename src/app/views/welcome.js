@@ -33,8 +33,8 @@ function pages() {
     { icon: '🙋', h: L('Where to get help', 'Asa mangayo og tabang'),
       p: [L('Setting up your account, a missing name, a wrong Student ID: ask your Class Mayor first. They will bring it to the SAILS VP Internal or the SAILS Secretary.',
             'Sa pag-set up sa account, nawala nga ngalan, sayop nga Student ID: pangutana una sa imong Class Mayor. Dad-on nila kini sa SAILS VP Internal o sa SAILS Secretary.'),
-          L('Lost or damaged QR card: ask the SAILS Treasurer for a new one. Questions about the funds: use “Request fund records” on your dashboard.',
-            'Nawala o nadaot nga QR card: pangayo og bag-o sa SAILS Treasurer. Pangutana bahin sa pondo: gamita ang “Request fund records” sa imong dashboard.')],
+          L('Lost or damaged QR card: ask the SAILS Secretary or the SAILS VP Internal for a new one. Questions about the funds: use “Request fund records” on your dashboard.',
+            'Nawala o nadaot nga QR card: pangayo og bag-o sa SAILS Secretary o sa SAILS VP Internal. Pangutana bahin sa pondo: gamita ang “Request fund records” sa imong dashboard.')],
       link: [FB, L('Message the SAILS page on Facebook', 'Mag-message sa SAILS page sa Facebook')] },
   ];
 }
