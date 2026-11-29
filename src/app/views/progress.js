@@ -7,7 +7,7 @@ export const STAGES = [['names', 'Collecting names and sizes'], ['payments', 'Co
 export const ACT_STAGES = [['planning', 'Planning'], ['preparing', 'Preparing'], ['ongoing', 'Happening now'], ['done', 'Done']];
 export const stagesFor = k => ACT_STAGES.some(s => s[0] === k) ? ACT_STAGES : STAGES;
 export const isProgress = a => a.kind === 'nameplate' || a.kind === 'siglakas';
-export const KIND = { funds: 'Class funds', activity: 'Activity', other: 'Other', ...ITEMS };
+export const KIND = { funds: 'Class funds', activity: 'Initiative or activity', other: 'Other', ...ITEMS };
 const peso = n => '₱' + Number(n).toLocaleString('en-PH');
 
 export function progressBlock(a) {
