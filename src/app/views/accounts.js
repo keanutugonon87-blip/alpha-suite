@@ -10,7 +10,7 @@ const ROLE_INFO = {
   auditor: 'Checks the money and the audit log. Does not record entries.',
   marshall: 'Class Marshal. Watches the class, inspects with the QR scan while inspection is open, reports violations.',
   class_treasurer: 'Class Treasurer. Collects the class funds and contributions. The Class Mayor supervises.',
-  class_secretary: 'Class Secretary. Keeps the class records and attendance and answers to the SAILS Secretary.',
+  class_secretary: 'Class Secretary. Keeps the class records and takes attendance. Answers to the SAILS Secretary (and the SAILS President); attendance goes to the SAILS VP External.',
   pio: 'Posts notices and keeps officer profiles up to date.',
 };
 const ago = d => { const s = (Date.now() - new Date(d)) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; };
