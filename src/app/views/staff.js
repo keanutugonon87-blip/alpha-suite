@@ -126,6 +126,7 @@ export async function renderStaff(root, tabId) {
   if (realPres) p = { ...p, role: 'mayor', real: 'sails_president' };
   // Mode: 'pres' (President account), 'class' (Class Mayor while a President account exists), 'acting' (Mayor acting as President until one exists)
   const mode = realPres ? 'pres' : p.role === 'mayor' ? 'class' : null;
+  window.__sailsHelp = { role: p.role, real: p.real || null };
 
   // A Vice President or the SAILS General Marshal named as the President's deputy gets the President Desk while the deputy period is active.
   const deputy = ['vp_internal', 'vp_external', 'general_marshal'].includes(p.role) ? await sb.rpc('v2_deputy_status').then(r => !!(r.data && r.data.me && r.data.active_now), () => false) : false;

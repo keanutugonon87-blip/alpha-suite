@@ -1,0 +1,201 @@
+import { esc } from './core.js';
+import { getLang, setLang } from './i18n.js';
+
+/* SAILS Help Desk: a floating button that opens a small chat. It answers from a built-in list of questions and answers
+   (English and Bisaya) with no server and no cost. It finds the best match for what the person types.
+   It is not a generative AI: it cannot make things up, and it never sees anyone's private records.
+   To add or fix an answer, edit the KB list below. a: who it is for ('student', 'officer' or 'both'); r: officer roles it matters most to; k: words people may type (English and Bisaya). */
+const FB = 'https://www.facebook.com/profile.php?id=61593577524416';
+const OFFICER_ROLES = ['sails_president', 'vp_internal', 'vp_external', 'secretary', 'treasurer', 'auditor', 'pio', 'marshall', 'mayor', 'class_treasurer', 'class_secretary', 'class_marshal'];
+
+const KB = [
+  // ---------- students ----------
+  { id: 'what', a: 'both', k: 'what sails system about purpose why unsa kini gamit ngano',
+    q: ['What is SAILS ’28?', 'Unsa ang SAILS ’28?'],
+    t: ['SAILS ’28 is the SAILS Governance System of Batch 28 at PIT-COMED. It runs the organization’s funds and calendar in one place, so the officers and every student work from the same records.', 'Ang SAILS ’28 mao ang SAILS Governance System sa Batch 28 sa PIT-COMED. Gidumala niini ang pondo ug kalendaryo sa organisasyon sa usa ka lugar, aron parehas ang rekord nga gigamit sa mga officer ug sa matag estudyante.'] },
+  { id: 'access', a: 'student', k: 'access sign register signup start new account qr scan approval how join enter mosulod pag-sign rehistro bag-o',
+    q: ['How do I get access?', 'Unsaon pag-access?'],
+    t: ['1. Your Class Mayor sends your name and Student ID to the SAILS officers.\n2. The officers add you and give you your personal QR card.\n3. You read the rules and scan your QR card on this page.\n4. The SAILS VP Internal and then the SAILS President approve you. You can see where your request is.\n5. You choose a 6-digit PIN. After that you only need your Student ID and PIN.', '1. Ipadala sa imong Class Mayor ang imong ngalan ug Student ID sa mga SAILS officer.\n2. Ibutang ka sa mga officer ug hatagan ka sa imong personal nga QR card.\n3. Basaha ang mga lagda ug i-scan ang imong QR card dinhi.\n4. Aprobahan ka sa SAILS VP Internal ug dayon sa SAILS President. Makita nimo kung asa na ang imong hangyo.\n5. Mopili ka og 6-ka-numero nga PIN. Human niana Student ID ug PIN na lang.'] },
+  { id: 'waiting', a: 'student', k: 'waiting pending approval approve long how days stuck wait naghulat gihulat dugay aprobar giaprobahan',
+    q: ['Why am I still waiting for approval?', 'Ngano naghulat pa ko og aprobar?'],
+    t: ['The SAILS VP Internal approves first, then the SAILS President. The waiting screen shows which step you are at. If it takes more than a few days, tell your Class Mayor so the officers can check.', 'Ang SAILS VP Internal ang mo-aprobar una, dayon ang SAILS President. Ipakita sa waiting screen kung asa ka na. Kung molapas na og pipila ka adlaw, ipahibalo sa imong Class Mayor aron ma-check sa mga officer.'] },
+  { id: 'pin', a: 'student', k: 'pin forgot forget reset locked password code login sign wrong nakalimtan limot gi-lock sayop',
+    q: ['I forgot my PIN or it is locked', 'Nakalimot ko sa PIN o na-lock'],
+    t: ['Ask your Class Mayor (or the SAILS Treasurer) to reset your PIN. Then scan your QR card again and choose a new 6-digit PIN. After several wrong tries the PIN locks for a while, so wait a few minutes before trying again.', 'Pangayo sa imong Class Mayor (o sa SAILS Treasurer) nga i-reset ang imong PIN. Dayon i-scan pag-usab ang imong QR card ug pili og bag-ong 6-ka-numero nga PIN. Kung makadaghan og sayop, ma-lock ang PIN sa makadiyot, busa paghulat og pipila ka minuto una.'] },
+  { id: 'signin', a: 'student', k: 'sign login student id format number cannot cant unable error invalid not found ayaw makasulod dili ID',
+    q: ['I cannot sign in', 'Dili ko makasulod'],
+    t: ['Use your Student ID exactly like 26-0124-891 and your 6-digit PIN. If it says you are not found, your name may not be on the list yet: tell your Class Mayor. If it says you are waiting, see “Why am I still waiting for approval?”.', 'Gamita ang imong Student ID sama sa 26-0124-891 ug ang imong 6-ka-numero nga PIN. Kung wala ka makit-i, basin wala pa ka sa listahan: ipahibalo sa imong Class Mayor. Kung naghulat ka pa og aprobar, tan-awa ang “Ngano naghulat pa ko og aprobar?”.'] },
+  { id: 'lostcard', a: 'both', k: 'lost damaged broken qr card replace new missing nawala nadaot bag-o card',
+    q: ['I lost my QR card or it is damaged', 'Nawala o nadaot ang akong QR card'],
+    t: ['Ask the SAILS Secretary or the SAILS VP Internal for a new one. The old card stops working once a new one is made. Never post a photo of your card.', 'Pangayo og bag-o sa SAILS Secretary o sa SAILS VP Internal. Mohunong na ang daan nga card kung naa nay bag-o. Ayaw i-post ang litrato sa imong card.'] },
+  { id: 'fund', a: 'student', k: 'fund funds money transparency see where went spent collection request pondo kuwarta asa gigamit makita hangyo',
+    q: ['How do I ask to see where the money went?', 'Unsaon pagpangayo nga makita asa gigamit ang pondo?'],
+    t: ['Open Records and tap “Request fund transparency”. Say what you want to see. The SAILS Treasurer answers, the SAILS Auditor verifies it, and only then do you see the answer. The SAILS Secretary and VP Internal sign as witnesses. You can have up to 5 open requests.', 'Ablihi ang Records ug i-tap ang “Request fund transparency”. Isulti unsay gusto nimong makita. Motubag ang SAILS Treasurer, i-verify sa SAILS Auditor, ug human lang kana makita nimo ang tubag. Mopirma isip saksi ang SAILS Secretary ug VP Internal. Hangtod 5 ka bukas nga hangyo ang pwede.'] },
+  { id: 'record', a: 'student', k: 'record document copy request ask minutes resolution archive rekord dokumento hangyo kopya',
+    q: ['How do I ask for a record or document?', 'Unsaon pagpangayo og rekord o dokumento?'],
+    t: ['Open Records, find the kind of record and tap “Request”, or use “Ask for a record”. The SAILS Secretary answers: they grant it or decline with a reason. You can follow your request under My requests.', 'Ablihi ang Records, pangitaa ang matang sa rekord ug i-tap ang “Request”, o gamita ang “Ask for a record”. Motubag ang SAILS Secretary: ihatag o dili ihatag uban ang rason. Masubay nimo ang imong hangyo sa My requests.'] },
+  { id: 'receipt', a: 'both', k: 'receipt official proof payment resibo bayad pamatuod',
+    q: ['How do I get a receipt for my payment?', 'Unsaon pagkuha og resibo sa akong bayad?'],
+    t: ['Ask from Records and choose the receipt request. Official receipts come only from the SAILS Treasurer.', 'Mangayo sa Records ug pilia ang hangyo sa resibo. Ang opisyal nga resibo gikan ra sa SAILS Treasurer.'] },
+  { id: 'status', a: 'student', k: 'my status balance payments paid owe violations fines standing utang bayad balanse paglapas multa',
+    q: ['Where do I see my balance, payments and violations?', 'Asa nako makita ang akong balanse, bayad ug paglapas?'],
+    t: ['Open My Status. It shows only your own balance, payments, violations and requests. The class balance is not shown on the home screen: use a fund transparency request for that.', 'Ablihi ang My Status. Ang imong balanse, bayad, paglapas ug hangyo ra ang makita. Ang balanse sa klase wala ipakita sa home screen: gamita ang fund transparency request alang niana.'] },
+  { id: 'wrong', a: 'student', k: 'wrong error mistake incorrect fix correct name amount sayop ayo usba',
+    q: ['Something in my record is wrong', 'Naay sayop sa akong rekord'],
+    t: ['Tell your Class Mayor so it can be corrected, or use “Fix my record” on the Privacy page. The official record is what the officers have signed.', 'Ipahibalo sa imong Class Mayor aron ma-ayo, o gamita ang “Fix my record” sa Privacy nga panid. Ang opisyal nga rekord mao ang gipirmahan sa mga officer.'] },
+  { id: 'alerts', a: 'student', k: 'alerts notifications push notify announcement turn on pahibalo notification i-on',
+    q: ['How do I turn on alerts?', 'Unsaon pag-on sa alerts?'],
+    t: ['On the Home screen tap “Turn on alerts” and allow notifications. You will hear about your balance, announcements and answers to your requests. On iPhone, add the page to your Home Screen first.', 'Sa Home screen i-tap ang “Turn on alerts” ug i-allow ang notifications. Makabalo ka sa imong balanse, pahibalo ug tubag sa imong mga hangyo. Sa iPhone, ibutang una ang panid sa Home Screen.'] },
+  { id: 'install', a: 'both', k: 'install home screen app add phone shortcut icon i-install home screen telepono',
+    q: ['How do I add this to my phone like an app?', 'Unsaon pagbutang niini sa telepono sama sa app?'],
+    t: ['Android (Chrome): open the menu and choose “Install app” or “Add to Home screen”. iPhone (Safari): tap Share, then “Add to Home Screen”. It then opens like an app.', 'Android (Chrome): ablihi ang menu ug pilia ang “Install app” o “Add to Home screen”. iPhone (Safari): i-tap ang Share, dayon “Add to Home Screen”. Mo-abli na kini sama sa app.'] },
+  { id: 'calendar', a: 'both', k: 'calendar events schedule activity date bulletin kalendaryo hitabo iskedyul',
+    q: ['Where is the calendar of activities?', 'Asa ang kalendaryo sa mga kalihokan?'],
+    t: ['Open Bulletin (or Calendar). It lists the activities the SAILS President has approved.', 'Ablihi ang Bulletin (o Calendar). Naa didto ang mga kalihokan nga giaprobahan sa SAILS President.'] },
+  { id: 'docs', a: 'both', k: 'documents minutes archive resolution official posted documents records transparency dokumento minutes arkibo',
+    q: ['Where are the official minutes and documents?', 'Asa ang opisyal nga minutes ug dokumento?'],
+    t: ['Open Records, then Documents. These are written by the SAILS Secretary, reviewed by the SAILS VP Internal and approved by the SAILS President before they are published. Confidential documents are never posted.', 'Ablihi ang Records, dayon Documents. Gisulat kini sa SAILS Secretary, gi-review sa SAILS VP Internal ug giaprobahan sa SAILS President sa wala pa i-publish. Dili gyud i-post ang confidential nga dokumento.'] },
+  { id: 'officers', a: 'both', k: 'officers who contact president secretary treasurer auditor officer list kinsa opisyal',
+    q: ['Who are the SAILS officers?', 'Kinsa ang mga SAILS officer?'],
+    t: ['Open Officers to see them and their roles.', 'Ablihi ang Officers aron makita sila ug ang ilang tahas.'] },
+  { id: 'privacy', a: 'student', k: 'privacy private data safe secure share who sees personal pribado datos luwas',
+    q: ['Is my information private?', 'Pribado ba ang akong impormasyon?'],
+    t: ['Yes. You see only your own balance, payments and requests. Do not lend your QR card or PIN, and do not share other students’ information. The Privacy page explains how your data is used.', 'Oo. Ang imong balanse, bayad ug hangyo ra ang imong makita. Ayaw pahulama ang imong QR card o PIN, ug ayaw ipakaylap ang impormasyon sa uban. Ang Privacy nga panid nagpatin-aw kung unsaon paggamit ang imong datos.'] },
+  { id: 'rules', a: 'student', k: 'rules regulations terms allowed agree lagda balaod pagtuman',
+    q: ['What are the rules of use?', 'Unsa ang mga lagda sa paggamit?'],
+    t: ['This account is only for you; do not lend your QR card or PIN. What you see is private. Use the system honestly and do not send false or repeated requests. Your requests are logged with your name and time. The officers can remove access if the rules are broken.', 'Ang account para nimo ra; ayaw pahulama ang QR card o PIN. Pribado ang imong makita. Gamita ang sistema nga matinud-anon ug ayaw magpadala og bakak o balik-balik nga hangyo. Gitala ang imong mga hangyo uban ang ngalan ug oras. Mahimong tangtangon sa mga officer ang access kung malapas ang lagda.'] },
+  { id: 'language', a: 'both', k: 'language english bisaya cebuano tagalog translate pinulongan',
+    q: ['How do I change the language?', 'Unsaon pag-usab sa pinulongan?'],
+    t: ['Tap the EN / CEB button at the top of the page.', 'I-tap ang EN / CEB nga button sa taas sa panid.'] },
+  { id: 'guest', a: 'student', k: 'guest parent visitor code bisita ginikanan',
+    q: ['I am a parent or visitor', 'Ginikanan ko o bisita'],
+    t: ['Ask the officers for a guest code. A guest can read public information but cannot see any student’s records.', 'Pangayo sa mga officer og guest code. Ang bisita makabasa sa publiko nga impormasyon pero dili makakita sa rekord sa bisan unsang estudyante.'] },
+  { id: 'contact', a: 'both', k: 'contact message facebook page help officer reach talk kontak mensahe tabang',
+    q: ['How do I contact the officers?', 'Unsaon pag-kontak sa mga officer?'],
+    t: ['Ask your Class Mayor first. You can also message the SAILS page on Facebook (link below).', 'Pangutana una sa imong Class Mayor. Pwede usab ka mag-message sa SAILS page sa Facebook (link sa ubos).'] },
+
+  // ---------- officers ----------
+  { id: 'o-access', a: 'officer', r: ['vp_internal', 'sails_president', 'secretary'], k: 'student access approve approval queue pending decline revoke new students',
+    q: ['How do I approve a new student?', 'Unsaon pag-aprobar sa bag-ong estudyante?'],
+    t: ['Open Student access. The SAILS VP Internal approves first, then the SAILS President (who can also approve directly, decline with a reason, or revoke later). “Approve all” clears a batch once you have checked the names against the Class Mayor’s list. The Secretary can read the queue.', 'Ablihi ang Student access. Una mo-aprobar ang SAILS VP Internal, dayon ang SAILS President (pwede usab mo-aprobar diretso, mo-decline uban ang rason, o mo-revoke human). Ang “Approve all” mag-clear sa usa ka batch kung na-check na ang mga ngalan sa listahan sa Class Mayor. Ang Secretary makabasa sa queue.'], go: 'access' },
+  { id: 'o-cards', a: 'officer', r: ['secretary', 'vp_internal', 'vp_external'], k: 'make print qr cards import students batch csv roster add encode',
+    q: ['How do I make QR cards or add students?', 'Unsaon paghimo og QR card o pagdugang og estudyante?'],
+    t: ['Open Students and choose to make QR codes. Use Batch to paste a list or upload a CSV (Student ID, Name, Section). A header row is skipped. Tick “Add to the roster only” to add names now and make cards later. Only the SAILS President, VP Internal, VP External and Secretary can make cards. Hand each card only to its owner.', 'Ablihi ang Students ug pilia ang paghimo og QR codes. Gamita ang Batch sa pag-paste og listahan o pag-upload og CSV (Student ID, Name, Section). Ang unang laray nga header laktawan. I-tick ang “Add to the roster only” aron idugang ang mga ngalan karon ug mohimo og card unya. Ang SAILS President, VP Internal, VP External ug Secretary ra ang makahimo og card. Ihatag ang card sa tag-iya ra.'], go: 'students' },
+  { id: 'o-batch', a: 'officer', r: ['treasurer', 'vp_internal', 'class_treasurer'], k: 'cash batch count hand turn in countersign verify submit remit',
+    q: ['How do cash batches work?', 'Unsaon pagtrabaho sa cash batches?'],
+    t: ['The Class Treasurer submits the batch with the counted total. The SAILS VP Internal checks the count and countersigns. The SAILS Treasurer verifies and the batch is closed. Count the cash in front of the other officer before anyone signs.', 'Ang Class Treasurer mo-submit sa batch uban ang gisubay nga total. Ang SAILS VP Internal mo-check sa ihap ug mopirma. Ang SAILS Treasurer mo-verify ug masira ang batch. Ihapa ang kuwarta atubangan sa lain nga officer una mopirma.'], go: 'batches' },
+  { id: 'o-fundreq', a: 'officer', r: ['treasurer', 'auditor', 'secretary', 'vp_internal'], k: 'fund transparency request answer verify witness release',
+    q: ['How do I answer a fund transparency request?', 'Unsaon pagtubag sa fund transparency request?'],
+    t: ['SAILS Treasurer: open Fund requests, Write the answer, then Grant (say where the figures can be seen) or Decline (with a reason). SAILS Auditor: Verify and release, or Send back with a note. After release, the SAILS Secretary and VP Internal each Sign as witness.', 'SAILS Treasurer: ablihi ang Fund requests, Write the answer, dayon Grant (isulti asa makita ang mga numero) o Decline (uban ang rason). SAILS Auditor: Verify and release, o Send back uban ang note. Human ma-release, ang SAILS Secretary ug VP Internal mopirma isip saksi.'], go: 'fundreq' },
+  { id: 'o-budget', a: 'officer', r: ['treasurer', 'sails_president', 'secretary', 'auditor'], k: 'budget request liquidation spend approve draft sign receipts expense',
+    q: ['How do budget requests and liquidation work?', 'Unsaon pagtrabaho sa budget request ug liquidation?'],
+    t: ['The Treasurer drafts the request in Budget and signs. The President approves or returns it. The Secretary files an approved request. Spend and link the expense in Treasury. Then the Treasurer submits the liquidation with receipts; the President approves it, the Auditor audits it, and it is filed. Class-level officers do not use Budget.', 'Ang Treasurer mo-draft sa hangyo sa Budget ug mopirma. Ang President mo-aprobar o mobalik niini. Ang Secretary mo-file sa giaprobahan. Gasto ug i-link ang expense sa Treasury. Dayon ang Treasurer mo-submit sa liquidation uban ang resibo; aprobahan sa President, i-audit sa Auditor, ug i-file. Ang class-level officer wala mogamit sa Budget.'] },
+  { id: 'o-archives', a: 'officer', r: ['secretary', 'vp_internal', 'sails_president', 'class_secretary'], k: 'archives archive minutes documents publish approve review appeal write secretary',
+    q: ['How do Archives work?', 'Unsaon pagtrabaho sa Archives?'],
+    t: ['The SAILS Secretary writes the document (text or a link) and sends it for review. The SAILS VP Internal reviews it and sends it to the SAILS President or returns it with a reason. The SAILS President gives the final decision: approving publishes it to students in Records; returning sends it back with a reason. The President can take a published document down. The Class Secretary only reads, and can use “Appeal a problem” if something is wrong. Never post a confidential document.', 'Ang SAILS Secretary mosulat sa dokumento (text o link) ug i-send para sa review. Ang SAILS VP Internal mo-review ug i-send sa SAILS President o ibalik uban ang rason. Ang SAILS President ang katapusang desisyon: ang pag-aprobar mo-publish niini sa mga estudyante sa Records; ang pagbalik mobalik niini uban ang rason. Ang President makakuha pag-usab sa published nga dokumento. Ang Class Secretary mobasa ra, ug pwede mogamit sa “Appeal a problem” kung naay sayop. Ayaw i-post ang confidential nga dokumento.'], go: 'archives' },
+  { id: 'o-mayorfunds', a: 'officer', r: ['mayor', 'treasurer'], k: 'class funds request mayor ask money treasurer release amount receipt photo',
+    q: ['How does a Class Mayor ask for class funds?', 'Unsaon pagpangayo sa Class Mayor og pondo sa klase?'],
+    t: ['In SAILS Report the Class Mayor taps “Send a report or request”, chooses “Request for class funds”, and can attach a photo (quote or receipt). It goes to the SAILS Treasurer, who approves or declines and records the amount released under Mayor fund requests. Other reports and requests go to the SAILS VP Internal.', 'Sa SAILS Report i-tap sa Class Mayor ang “Send a report or request”, pilia ang “Request for class funds”, ug pwede mag-attach og litrato (quote o resibo). Moadto kini sa SAILS Treasurer, nga mo-aprobar o mo-decline ug mo-tala sa gi-release nga kantidad sa Mayor fund requests. Ang ubang report ug hangyo moadto sa SAILS VP Internal.'] },
+  { id: 'o-initiatives', a: 'officer', r: ['vp_internal', 'vp_external', 'mayor'], k: 'initiatives activity update procurement siglakas nameplate progress project post stage',
+    q: ['How do I post an update on an initiative or activity?', 'Unsaon pag-post og update sa inisyatiba o kalihokan?'],
+    t: ['SAILS VP Internal: open Initiatives and tap New update. Pick Nameplate, Siglakas, another item, or “Another SAILS initiative or activity” and type its name. Purchases show stages and payments; other initiatives show Planning, Preparing, Happening now or Done. The VP External and the Class Mayors read the updates.', 'SAILS VP Internal: ablihi ang Initiatives ug i-tap ang New update. Pilia ang Nameplate, Siglakas, ubang item, o “Another SAILS initiative or activity” ug i-type ang ngalan. Ang pagpalit nagpakita og stage ug bayad; ang ubang inisyatiba nagpakita og Planning, Preparing, Happening now o Done. Mobasa ang VP External ug mga Class Mayor.'], go: 'procurement' },
+  { id: 'o-directives', a: 'officer', k: 'directive task instruction assign order issue send',
+    q: ['How do directives work?', 'Unsaon pagtrabaho sa directives?'],
+    t: ['Instructions between officers arrive in Directives; check it every day. The VPs, Secretary, Treasurer, Auditor, PIO and General Marshal can issue them. Class Mayors receive them from the SAILS VP Internal only. The Class Secretary is directed by the SAILS Secretary, and the President oversees every officer.', 'Ang mga sugo tali sa mga officer moabot sa Directives; susiha kini matag adlaw. Ang mga VP, Secretary, Treasurer, Auditor, PIO ug General Marshal makahatag niini. Ang Class Mayors makadawat ra gikan sa SAILS VP Internal. Ang Class Secretary gitahasan sa SAILS Secretary, ug ang President ang nagdumala sa tanang officer.'], go: 'directives' },
+  { id: 'o-pin', a: 'officer', r: ['mayor', 'treasurer', 'sails_president'], k: 'reset pin student forgot locked',
+    q: ['How do I reset a student’s PIN?', 'Unsaon pag-reset sa PIN sa estudyante?'],
+    t: ['Class Mayors can reset PINs only for students of their own class (the SAILS Treasurer and the President can too). After the reset the student scans their QR card again and chooses a new PIN.', 'Ang Class Mayor makapa-reset lang sa PIN sa estudyante sa iyang klase (pwede usab ang SAILS Treasurer ug President). Human ma-reset, i-scan pag-usab sa estudyante ang QR card ug mopili og bag-ong PIN.'], go: 'students' },
+  { id: 'o-roles', a: 'officer', k: 'role assign account officer link pending missing tab give role who',
+    q: ['Who assigns roles and accounts?', 'Kinsa ang nag-assign sa role ug account?'],
+    t: ['Only the SAILS President gives or changes SAILS officer roles and removes accounts. A Class Mayor can link their own class officers (Class Treasurer, Class Secretary, Class Marshal) to students of their class, and the SAILS VP Internal can also link officers. A role log records every change.', 'Ang SAILS President ra ang mohatag o mo-usab sa role sa SAILS officer ug mo-tangtang sa account. Ang Class Mayor makapang-link sa iyang class officers (Class Treasurer, Class Secretary, Class Marshal) sa estudyante sa iyang klase, ug ang SAILS VP Internal makapang-link usab. Gitala sa role log ang matag pagbag-o.'], go: 'accounts' },
+  { id: 'o-chain', a: 'officer', k: 'chain command authority report who answers to boss class secretary mayor treasurer line',
+    q: ['Who answers to whom?', 'Kinsa ang motubag kang kinsa?'],
+    t: ['The Class Mayor answers to the SAILS VP Internal. The Class Secretary answers to the SAILS Secretary, and sends attendance to the SAILS VP External. The Class Treasurer works with the SAILS Treasurer. The SAILS President oversees every officer.', 'Ang Class Mayor motubag sa SAILS VP Internal. Ang Class Secretary motubag sa SAILS Secretary, ug magpadala og attendance sa SAILS VP External. Ang Class Treasurer mo-trabaho uban sa SAILS Treasurer. Ang SAILS President nagdumala sa tanang officer.'] },
+  { id: 'o-void', a: 'officer', r: ['treasurer', 'class_treasurer', 'auditor'], k: 'void delete entry mistake correct wrong collection treasury',
+    q: ['I recorded a payment by mistake', 'Nasayop ko og tala sa bayad'],
+    t: ['Never delete a money entry. Void it and record the correction. Many voids are visible to the Auditor.', 'Ayaw i-delete ang entry sa kuwarta. I-void kini ug itala ang pagtul-id. Makita sa Auditor ang daghang void.'], go: 'treasury' },
+  { id: 'o-missing', a: 'officer', k: 'tab missing button refused cannot allowed not permission hidden disabled',
+    q: ['A tab is missing or a button is refused', 'Nawala ang tab o gi-refuse ang button'],
+    t: ['Your screen shows only the tabs your role can use. A refused button means the step belongs to another role, or the request is not at your stage yet. Read the message. If you think a tab should be yours, ask the SAILS President.', 'Ang imong screen nagpakita ra sa mga tab nga mahimo sa imong role. Ang gi-refuse nga button nagpasabot nga ang lakang iya sa lain nga role, o wala pa sa imong yugto ang hangyo. Basaha ang mensahe. Kung kinahanglan nimo ang usa ka tab, pangutana sa SAILS President.'] },
+  { id: 'o-update', a: 'both', k: 'old screen update refresh new version cached stuck reload outdated',
+    q: ['I see an old screen after an update', 'Daan pa ang akong makita human sa update'],
+    t: ['Refresh the page. On a phone, close the app completely and open it again. If a “new version is ready” bar appears, tap Refresh.', 'I-refresh ang panid. Sa telepono, sirhi ang app ug abli pag-usab. Kung makita ang “new version is ready”, i-tap ang Refresh.'] },
+];
+
+const STOP = new Set('the a an and or of to in on for is are was were be do does did i me my we you your it this that how what where who why when can could should would please with at from by as ang ug o sa nga ni na ko ka ako nako nimo imo unsa unsaon kinsa asa ngano kanus-a pwede ba kini kana mao naa wala'.split(' '));
+const stem = w => w.replace(/(ing|ed|es|s)$/, '');
+const toks = s => (String(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 1 && !STOP.has(w)).map(stem));
+
+const INDEX = KB.map(e => ({ e, kw: new Set(toks(e.k)), qt: new Set([...toks(e.q[0]), ...toks(e.q[1])]), at: new Set([...toks(e.t[0]), ...toks(e.t[1])]) }));
+export function search(text, audience, role) {
+  const q = toks(text); if (!q.length) return [];
+  return INDEX.filter(x => x.e.a === 'both' || x.e.a === audience).map(x => {
+    let s = 0;
+    for (const w of q) {
+      if (x.kw.has(w)) s += 3; else if (w.length >= 4 && [...x.kw].some(k => k.startsWith(w) || w.startsWith(k) && k.length >= 4)) s += 2;
+      if (x.qt.has(w)) s += 2;
+      if (x.at.has(w)) s += .5;
+    }
+    if (audience === 'officer' && x.e.r?.includes(role)) s += s ? 1.5 : 0;
+    return { e: x.e, s };
+  }).filter(x => x.s >= 3).sort((a, b) => b.s - a.s).slice(0, 3);
+}
+
+const me = () => { const h = window.__sailsHelp; return h ? { audience: 'officer', role: h.real === 'sails_president' ? 'sails_president' : h.role } : { audience: 'student', role: null }; };
+const L = (en, ceb) => getLang() === 'ceb' ? ceb : en;
+const SUGGEST = { student: ['access', 'waiting', 'pin', 'lostcard', 'fund', 'record', 'status', 'alerts'], officer: ['o-access', 'o-cards', 'o-archives', 'o-fundreq', 'o-chain', 'o-roles'] };
+
+export function mountHelpDesk() {
+  if (document.getElementById('hd-fab')) return;
+  const fab = document.createElement('button');
+  fab.id = 'hd-fab'; fab.type = 'button'; fab.className = 'hd-fab'; fab.setAttribute('aria-label', 'Help Desk');
+  fab.innerHTML = '<span aria-hidden="true">?</span><b>Help</b>';
+  document.body.appendChild(fab);
+  let panel = null, log = null;
+
+  const ans = (e, go) => {
+    const idx = getLang() === 'ceb' ? 1 : 0;
+    return `<div class="hd-a"><b>${esc(e.q[idx])}</b><div class="hd-t">${esc(e.t[idx]).replace(/\n/g, '<br>')}</div>
+      ${e.go && me().audience === 'officer' ? `<a class="btn ghost sm" href="#/staff/${e.go}">${esc(L('Open it', 'Ablihi'))}</a>` : ''}</div>`;
+  };
+  function say(html, who) { const d = document.createElement('div'); d.className = 'hd-m ' + who; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+  function chips() {
+    const { audience } = me(), idx = getLang() === 'ceb' ? 1 : 0;
+    return SUGGEST[audience].map(id => KB.find(e => e.id === id)).filter(Boolean).map(e => `<button type="button" class="hd-chip" data-id="${e.id}">${esc(e.q[idx])}</button>`).join('');
+  }
+  function welcome() {
+    log.innerHTML = '';
+    say(`<b>${esc(L('SAILS Help Desk', 'SAILS Help Desk'))}</b><br>${esc(L('Ask me how to use SAILS ’28. Type a question, or tap one below.', 'Pangutana kung unsaon paggamit sa SAILS ’28. Mag-type og pangutana, o i-tap ang usa sa ubos.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
+    wire(log);
+  }
+  function wire(scope) { scope.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const e = KB.find(x => x.id === b.dataset.id); const idx = getLang() === 'ceb' ? 1 : 0; say(esc(e.q[idx]), 'me'); say(ans(e), 'bot'); }); }
+  function ask(text) {
+    const t = text.trim(); if (!t) return;
+    const { audience, role } = me();
+    say(esc(t), 'me');
+    const hits = search(t, audience, role);
+    if (!hits.length) {
+      say(`${esc(L('I could not find an answer to that. Try other words, or pick a topic:', 'Wala koy nakitang tubag. Sulayi ang lain nga pulong, o pili og topic:'))}<div class="hd-chips">${chips()}</div><p class="hd-s"><a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('Message the SAILS page on Facebook', 'Mag-message sa SAILS page sa Facebook'))}</a></p>`, 'bot');
+      wire(log.lastElementChild); return;
+    }
+    say(hits.map(h => ans(h.e)).join(''), 'bot');
+    say(`<p class="hd-s">${esc(L('Not what you needed? Ask in other words, or', 'Dili kana ang kinahanglan nimo? Pangutana sa lain nga pulong, o'))} <a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('message the SAILS page', 'mag-message sa SAILS page'))}</a>.</p>`, 'bot');
+  }
+  function open() {
+    if (panel) return close();
+    panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
+    panel.innerHTML = `<div class="hd-h"><span>💬 SAILS Help Desk</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
+      <div class="hd-log" id="hd-log" aria-live="polite"></div>
+      <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Type your question…', 'I-type ang imong pangutana…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
+      <p class="hd-note">${esc(L('Answers come from the SAILS guide. I never see your private records.', 'Ang mga tubag gikan sa SAILS guide. Dili ko makakita sa imong pribado nga rekord.'))}</p>`;
+    document.body.appendChild(panel); log = panel.querySelector('#hd-log'); welcome();
+    panel.querySelector('#hd-close').onclick = close;
+    panel.querySelector('#hd-lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); close(); open(); };
+    panel.querySelector('#hd-f').onsubmit = e => { e.preventDefault(); const i = panel.querySelector('#hd-q'); const v = i.value; i.value = ''; ask(v); };
+    fab.setAttribute('aria-expanded', 'true'); setTimeout(() => panel?.querySelector('#hd-q')?.focus(), 50);
+  }
+  function close() { panel?.remove(); panel = null; log = null; fab.removeAttribute('aria-expanded'); }
+  fab.onclick = open;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel) close(); });
+  window.addEventListener('hashchange', () => { if (panel) close(); });
+}

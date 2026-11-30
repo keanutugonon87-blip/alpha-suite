@@ -10,6 +10,7 @@ let stop = null;
 
 async function route() {
   stop && stop(); stop = null;
+  window.__sailsHelp = null;   // the staff screen sets this once it knows the officer's role (used by the Help Desk)
   const h = location.hash.replace(/^#\/?/, '');
   if (/^(access_token|error|type=)/.test(h)) return;          // Supabase auth redirect; auth listener handles it
   const [a, b] = h.split('/');
@@ -30,6 +31,7 @@ sb.auth.onAuthStateChange(ev => {
   if (ev === 'SIGNED_OUT') route();
 });
 route();
+import('./helpdesk.js').then(m => m.mountHelpDesk()).catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadController = !!navigator.serviceWorker.controller;   // a first visit has none, so no "update" notice then
