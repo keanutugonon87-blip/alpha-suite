@@ -141,16 +141,15 @@ export function search(text, audience, role) {
   }).filter(x => x.s >= 3).sort((a, b) => b.s - a.s).slice(0, 3);
 }
 
-function context(text, audience, role) {
-  const q = toks(text), pool = INDEX.filter(x => x.e.a === 'both' || x.e.a === audience);
-  const sc = pool.map(x => ({ x, s: q.reduce((n, w) => n + (x.kw.has(w) ? 3 : 0) + (x.qt.has(w) ? 2 : 0) + (x.at.has(w) ? 1 : 0), 0) + (audience === 'officer' && x.e.r?.includes(role) ? .5 : 0) }));
-  const top = sc.filter(o => o.s > 0).sort((a, b) => b.s - a.s).slice(0, 6).map(o => o.x.e);
-  return (top.length ? top : pool.slice(0, 6).map(x => x.e)).map(e => e.q[0] + '\n' + e.t[0]);
+// The AI gets the whole guide for this audience (it is small), so it never misses a topic.
+function context(audience) {
+  return INDEX.filter(x => x.e.a === 'both' || x.e.a === audience).map(x => x.e.q[0] + '\n' + x.e.t[0]);
 }
 const AI_URL = 'https://gxwgkbplscsduscoeoph.supabase.co/functions/v1/help-ai';
+const HIST = [];   // last few turns, so follow-up questions like "and then?" make sense
 async function askAI(text, audience, role) {
   const r = await fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ q: text, audience, lang: getLang(), ctx: context(text, audience, role) }), signal: AbortSignal.timeout(20000) });
+    body: JSON.stringify({ q: text, audience, role, lang: getLang(), ctx: context(audience), hist: HIST.slice(-4) }), signal: AbortSignal.timeout(22000) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.text) throw new Error(d.error || 'fail');
   return d.text;
@@ -180,36 +179,35 @@ export function mountHelpDesk() {
   }
   function welcome() {
     log.innerHTML = '';
-    say(`<b>${esc(L('SAILS Help Desk', 'SAILS Help Desk'))}</b><br>${esc(L('Ask me how to use SAILS ’28. Type a question, or tap one below.', 'Pangutana kung unsaon paggamit sa SAILS ’28. Mag-type og pangutana, o i-tap ang usa sa ubos.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
+    say(`<b>${esc(L('SAILS Help Desk', 'SAILS Help Desk'))}</b><br>${esc(L('Hi! I am the SAILS AI helper. Ask me anything about using SAILS ’28, in English, Bisaya or Tagalog.', 'Hi! Ako ang AI helper sa SAILS. Pangutana bahin sa paggamit sa SAILS ’28, sa English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
     wire(log);
   }
   function wire(scope) { scope.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const e = KB.find(x => x.id === b.dataset.id); const idx = getLang() === 'ceb' ? 1 : 0; say(esc(e.q[idx]), 'me'); say(ans(e), 'bot'); }); }
   const fallback = () => say(`${esc(L('I could not find an answer to that. Try other words, or pick a topic:', 'Wala koy nakitang tubag. Sulayi ang lain nga pulong, o pili og topic:'))}<div class="hd-chips">${chips()}</div><p class="hd-s"><a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('Message the SAILS page on Facebook', 'Mag-message sa SAILS page sa Facebook'))}</a></p>`, 'bot');
-  async function viaAI(t) {
-    const { audience, role } = me();
-    const w = say(`<i>${esc(L('Thinking…', 'Naghuna-huna…'))}</i>`, 'bot');
-    try {
-      const txt = await askAI(t, audience, role);
-      w.innerHTML = `${esc(txt).replace(/\n/g, '<br>')}<p class="hd-s">${esc(L('AI answer from the SAILS guide. Check with an officer if it matters.', 'Tubag sa AI gikan sa SAILS guide. Pangutana sa officer kung importante.'))}</p>`;
-    } catch { w.remove(); fallback(); wire(log.lastElementChild); return; }
-    log.scrollTop = log.scrollHeight;
-  }
-  function ask(text) {
+  async function ask(text) {
     const t = text.trim(); if (!t) return;
     const { audience, role } = me();
     say(esc(t), 'me');
+    const w = say(`<i>${esc(L('Thinking…', 'Naghuna-huna…'))}</i>`, 'bot');
+    try {
+      const txt = await askAI(t, audience, role);
+      w.innerHTML = `${esc(txt).replace(/\n/g, '<br>')}<p class="hd-s">${esc(L('AI answer based on the SAILS guide. Check with an officer if it matters.', 'Tubag sa AI base sa SAILS guide. Pangutana sa officer kung importante.'))}</p>`;
+      HIST.push({ r: 'm', t }, { r: 'b', t: txt });
+      log.scrollTop = log.scrollHeight;
+      return;
+    } catch { /* AI offline or busy: fall back to the built-in guide */ }
+    w.remove();
     const hits = search(t, audience, role);
-    if (!hits.length) return viaAI(t);
+    if (!hits.length) { fallback(); wire(log.lastElementChild); return; }
     say(hits.map(h => ans(h.e)).join(''), 'bot');
-    const f = say(`<p class="hd-s">${esc(L('Not what you needed?', 'Dili kana ang kinahanglan nimo?'))} <a href="#" class="hd-ai">${esc(L('Ask the AI', 'Pangutana sa AI'))}</a> · <a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('message the SAILS page', 'mag-message sa SAILS page'))}</a></p>`, 'bot');
-    f.querySelector('.hd-ai').onclick = e => { e.preventDefault(); e.target.remove(); viaAI(t); };
+    say(`<p class="hd-s">${esc(L('The AI is not available right now, so this answer comes from the built-in guide.', 'Wala pa ang AI karon, busa ang tubag gikan sa built-in nga guide.'))} <a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('Message the SAILS page', 'Mag-message sa SAILS page'))}</a></p>`, 'bot');
   }
   function open() {
     if (panel) return close();
     panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
     panel.innerHTML = `<div class="hd-h"><span>💬 SAILS Help Desk</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
-      <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Type your question…', 'I-type ang imong pangutana…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
+      <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
       <p class="hd-note">${esc(L('Answers come from the SAILS guide, sometimes with AI. I never see your private records. Do not type your PIN.', 'Ang mga tubag gikan sa SAILS guide, usahay uban ang AI. Dili ko makakita sa imong pribado nga rekord. Ayaw i-type ang imong PIN.'))}</p>`;
     document.body.appendChild(panel); log = panel.querySelector('#hd-log'); welcome();
     panel.querySelector('#hd-close').onclick = close;
