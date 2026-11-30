@@ -508,3 +508,7 @@ main#m{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
 html[data-theme=dark] .hd-m.bot,html[data-theme=dark] .hd-panel,html[data-theme=dark] .hd-chip,html[data-theme=dark] .hd-f input{background:#13244a;color:#eaf1ff;border-color:#2a3d6b}
 html[data-theme=dark] .hd-chip{color:#cfe0ff}
 @media print{.hd-fab,.hd-panel{display:none}}
+.hd-q{padding:6px 12px;font-size:.82rem;font-weight:600;color:var(--navy);background:var(--foam);border-bottom:1px solid var(--line)}
+.hd-q.low{color:#8a3b00;background:#fff4e0}
+html[data-theme=dark] .hd-q{background:#13244a;color:#cfe0ff;border-color:#2a3d6b}
+html[data-theme=dark] .hd-q.low{background:#3a2a10;color:#ffd9a0}

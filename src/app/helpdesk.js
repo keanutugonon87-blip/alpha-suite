@@ -147,12 +147,21 @@ function context(audience) {
 }
 const AI_URL = 'https://gxwgkbplscsduscoeoph.supabase.co/functions/v1/help-ai';
 const HIST = [];   // last few turns, so follow-up questions like "and then?" make sense
-async function askAI(text, audience, role) {
-  const r = await fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ q: text, audience, role, lang: getLang(), ctx: context(audience), hist: HIST.slice(-4) }), signal: AbortSignal.timeout(22000) });
+let QUOTA = null;   // { left, limit } for today; shown at the top of the chat
+async function callAI(body) {
+  const r = await fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(22000) });
   const d = await r.json().catch(() => ({}));
+  return { r, d };
+}
+async function askAI(text, audience, role) {
+  const { r, d } = await callAI({ q: text, audience, role, lang: getLang(), ctx: context(audience), hist: HIST.slice(-4) });
+  if (typeof d.left === 'number') QUOTA = { left: d.left, limit: d.limit };
+  if (r.status === 429 && (d.error === 'daily' || d.error === 'full')) { const e = new Error(d.error); e.quota = d.error; throw e; }
   if (!r.ok || !d.text) throw new Error(d.error || 'fail');
   return d.text;
+}
+async function loadQuota() {
+  try { const { d } = await callAI({ check: true }); if (typeof d.left === 'number') QUOTA = { left: d.left, limit: d.limit }; } catch { /* leave as is */ }
 }
 
 const me = () => { const h = window.__sailsHelp; return h ? { audience: 'officer', role: h.real === 'sails_president' ? 'sails_president' : h.role } : { audience: 'student', role: null }; };
@@ -182,6 +191,14 @@ export function mountHelpDesk() {
     say(`<b>${esc(L('SAILS Help Desk', 'SAILS Help Desk'))}</b><br>${esc(L('Hi! I am the SAILS AI helper. Ask me anything about using SAILS ’28, in English, Bisaya or Tagalog.', 'Hi! Ako ang AI helper sa SAILS. Pangutana bahin sa paggamit sa SAILS ’28, sa English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
     wire(log);
   }
+  function showQuota() {
+    const el = panel?.querySelector('#hd-quota'); if (!el) return;
+    if (!QUOTA) { el.hidden = true; return; }
+    el.hidden = false; el.classList.toggle('low', QUOTA.left <= 3);
+    el.textContent = QUOTA.left > 0
+      ? L(`AI questions left today: ${QUOTA.left} of ${QUOTA.limit}`, `Mga pangutana sa AI nga nahabilin karon: ${QUOTA.left} sa ${QUOTA.limit}`)
+      : L(`You used all ${QUOTA.limit} AI questions for today. They reset at midnight. The built-in guide still works.`, `Naubos na ang ${QUOTA.limit} ka pangutana sa AI karon. Mo-reset sa tungang gabii. Mugana pa ang built-in nga guide.`);
+  }
   function wire(scope) { scope.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const e = KB.find(x => x.id === b.dataset.id); const idx = getLang() === 'ceb' ? 1 : 0; say(esc(e.q[idx]), 'me'); say(ans(e), 'bot'); }); }
   const fallback = () => say(`${esc(L('I could not find an answer to that. Try other words, or pick a topic:', 'Wala koy nakitang tubag. Sulayi ang lain nga pulong, o pili og topic:'))}<div class="hd-chips">${chips()}</div><p class="hd-s"><a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('Message the SAILS page on Facebook', 'Mag-message sa SAILS page sa Facebook'))}</a></p>`, 'bot');
   async function ask(text) {
@@ -190,12 +207,21 @@ export function mountHelpDesk() {
     say(esc(t), 'me');
     const w = say(`<i>${esc(L('Thinking…', 'Naghuna-huna…'))}</i>`, 'bot');
     try {
+      if (QUOTA && QUOTA.left <= 0) { const e = new Error('daily'); e.quota = 'daily'; throw e; }
       const txt = await askAI(t, audience, role);
+      showQuota();
       w.innerHTML = `${esc(txt).replace(/\n/g, '<br>')}<p class="hd-s">${esc(L('AI answer based on the SAILS guide. Check with an officer if it matters.', 'Tubag sa AI base sa SAILS guide. Pangutana sa officer kung importante.'))}</p>`;
       HIST.push({ r: 'm', t }, { r: 'b', t: txt });
       log.scrollTop = log.scrollHeight;
       return;
-    } catch { /* AI offline or busy: fall back to the built-in guide */ }
+    } catch (e) {
+      if (e.quota === 'daily') QUOTA = { left: 0, limit: QUOTA?.limit ?? 15 };
+      if (e.quota === 'full') QUOTA = QUOTA || null;
+      showQuota();
+      if (e.quota) say(esc(e.quota === 'full'
+        ? L('The AI has reached its limit for today for everyone. I will use the built-in guide.', 'Naabot na sa AI ang limit karon alang sa tanan. Gamiton nako ang built-in nga guide.')
+        : L('You used all your AI questions for today. I will answer from the built-in guide.', 'Naubos na ang imong pangutana sa AI karon. Motubag ko gikan sa built-in nga guide.')), 'bot');
+    }
     w.remove();
     const hits = search(t, audience, role);
     if (!hits.length) { fallback(); wire(log.lastElementChild); return; }
@@ -206,10 +232,11 @@ export function mountHelpDesk() {
     if (panel) return close();
     panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
     panel.innerHTML = `<div class="hd-h"><span>💬 SAILS Help Desk</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
+      <div class="hd-q" id="hd-quota" hidden></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
       <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
       <p class="hd-note">${esc(L('Answers come from the SAILS guide, sometimes with AI. I never see your private records. Do not type your PIN.', 'Ang mga tubag gikan sa SAILS guide, usahay uban ang AI. Dili ko makakita sa imong pribado nga rekord. Ayaw i-type ang imong PIN.'))}</p>`;
-    document.body.appendChild(panel); log = panel.querySelector('#hd-log'); welcome();
+    document.body.appendChild(panel); log = panel.querySelector('#hd-log'); welcome(); showQuota(); loadQuota().then(showQuota);
     panel.querySelector('#hd-close').onclick = close;
     panel.querySelector('#hd-lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); close(); open(); };
     panel.querySelector('#hd-f').onsubmit = e => { e.preventDefault(); const i = panel.querySelector('#hd-q'); const v = i.value; i.value = ''; ask(v); };
