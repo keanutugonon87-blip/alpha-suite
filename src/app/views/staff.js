@@ -86,7 +86,7 @@ function authScreen(root, mode = 'in', msg = '', ok = false) {
       if (mode === 'up') {
         const { data, error } = await sb.auth.signUp({ email, password: f.get('pw'), options: { data: { full_name: f.get('name').trim() } } });
         if (error) throw error;
-        if (!data.session) return authScreen(root, 'in', 'Account created. Confirm your email if asked, then sign in. The Mayor will assign your role.', true);
+        if (!data.session) return authScreen(root, 'in', 'Account created. Confirm your email if asked, then sign in. Your role will be assigned by the SAILS President (class officers: by your Class Mayor or the SAILS VP Internal).', true);
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password: f.get('pw') });
         if (error) throw error;
@@ -109,7 +109,7 @@ export function showRecovery(root) {
 
 function pendingScreen(root, p) {
   root.innerHTML = `<div class="auth"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><h2 style="margin:10px 0">Waiting for approval</h2>
-    <div class="card"><p>Signed in as <b>${esc(p.email)}</b>.</p><p class="muted">The Mayor needs to assign your officer role. This page updates by itself.</p><button class="btn ghost" id="out">Sign out</button></div></div>`;
+    <div class="card"><p>Signed in as <b>${esc(p.email)}</b>.</p><p class="muted">Your officer role has not been assigned yet. The SAILS President assigns SAILS officer roles. A Class Treasurer, Class Secretary or Class Marshal is linked by the Class Mayor or the SAILS VP Internal. This page updates by itself.</p><button class="btn ghost" id="out">Sign out</button></div></div>`;
   root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
   const iv = setInterval(async () => { try { const n = await getProfile(); if (n && n.role !== 'pending') location.reload(); } catch { /* keep waiting */ } }, 8000);
   return () => clearInterval(iv);
