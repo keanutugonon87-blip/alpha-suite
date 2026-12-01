@@ -158,7 +158,11 @@ async function askAI(text, audience, role) {
   if (typeof d.left === 'number') QUOTA = { left: d.left, limit: d.limit };
   if (r.status === 429 && (d.error === 'daily' || d.error === 'full')) { const e = new Error(d.error); e.quota = d.error; throw e; }
   if (!r.ok || !d.text) throw new Error(d.error || 'fail');
-  return d.text;
+  return d;
+}
+function sendFeedback(q, a, up) {
+  const { audience } = me();
+  callAI({ fb: up ? 'up' : 'down', q, a, audience, lang: getLang() }).catch(() => {});
 }
 async function loadQuota() {
   try { const { d } = await callAI({ check: true }); if (typeof d.left === 'number') QUOTA = { left: d.left, limit: d.limit }; } catch { /* leave as is */ }
@@ -188,7 +192,7 @@ export function mountHelpDesk() {
   }
   function welcome() {
     log.innerHTML = '';
-    say(`<b>${esc(L('SAILS Help Desk', 'SAILS Help Desk'))}</b><br>${esc(L('Hi! I am the SAILS AI helper. Ask me anything about using SAILS ’28, in English, Bisaya or Tagalog.', 'Hi! Ako ang AI helper sa SAILS. Pangutana bahin sa paggamit sa SAILS ’28, sa English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
+    say(`<b>${esc(L('Hi, I am Skipper! ⚓', 'Hi, ako si Skipper! ⚓'))}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
     wire(log);
   }
   function showQuota() {
@@ -205,13 +209,19 @@ export function mountHelpDesk() {
     const t = text.trim(); if (!t) return;
     const { audience, role } = me();
     say(esc(t), 'me');
-    const w = say(`<i>${esc(L('Thinking…', 'Naghuna-huna…'))}</i>`, 'bot');
+    const w = say('<span class="hd-dots" aria-label="Typing"><i></i><i></i><i></i></span>', 'bot');
     try {
       if (QUOTA && QUOTA.left <= 0) { const e = new Error('daily'); e.quota = 'daily'; throw e; }
-      const txt = await askAI(t, audience, role);
+      const d = await askAI(t, audience, role);
       showQuota();
-      w.innerHTML = `${esc(txt).replace(/\n/g, '<br>')}<p class="hd-s">${esc(L('AI answer based on the SAILS guide. Check with an officer if it matters.', 'Tubag sa AI base sa SAILS guide. Pangutana sa officer kung importante.'))}</p>`;
-      HIST.push({ r: 'm', t }, { r: 'b', t: txt });
+      const nx = (d.next || []).map(x => `<button type="button" class="hd-chip hd-nx" data-q="${esc(x)}">${esc(x)}</button>`).join('');
+      w.innerHTML = `${esc(d.text).replace(/\n/g, '<br>')}
+        ${d.unsure ? `<p class="hd-s">${esc(L('I have noted this question so the officers can add a proper answer.', 'Gi-tala nako kini nga pangutana aron makadugang ang mga officer og husto nga tubag.'))}</p>` : ''}
+        ${nx ? `<div class="hd-chips">${nx}</div>` : ''}
+        <div class="hd-fb"><button type="button" data-fb="up" aria-label="Helpful">👍</button><button type="button" data-fb="down" aria-label="Not helpful">👎</button><span class="hd-ai">${esc(L('AI answer', 'Tubag sa AI'))}</span></div>`;
+      w.querySelectorAll('.hd-nx').forEach(bt => bt.onclick = () => { w.querySelectorAll('.hd-nx').forEach(x => { x.disabled = true; }); ask(bt.dataset.q); });
+      w.querySelectorAll('[data-fb]').forEach(bt => bt.onclick = () => { sendFeedback(t, d.text, bt.dataset.fb === 'up'); w.querySelector('.hd-fb').innerHTML = `<span class="hd-ai">${esc(L('Thanks for the feedback!', 'Salamat sa feedback!'))}</span>`; });
+      HIST.push({ r: 'm', t }, { r: 'b', t: d.text });
       log.scrollTop = log.scrollHeight;
       return;
     } catch (e) {
@@ -231,7 +241,7 @@ export function mountHelpDesk() {
   function open() {
     if (panel) return close();
     panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
-    panel.innerHTML = `<div class="hd-h"><span>💬 SAILS Help Desk</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
+    panel.innerHTML = `<div class="hd-h"><span>⚓ Skipper · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
       <div class="hd-q" id="hd-quota" hidden></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
       <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
