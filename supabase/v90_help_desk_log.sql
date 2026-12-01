@@ -18,7 +18,7 @@ create index if not exists v2_help_log_created on public.v2_help_log (created_at
 create or replace function public.v2_help_log_summary(p_days int default 14)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  if not public.v2_is_staff() then raise exception 'Staff only'; end if;
+  if not (public.v2_has_role('secretary', 'vp_internal') or public.v2_is_president()) then raise exception 'Staff only'; end if;
   return jsonb_build_object(
     'counts', (select coalesce(jsonb_object_agg(kind, n), '{}') from (select kind, count(*) n from public.v2_help_log where created_at > now() - make_interval(days => greatest(1, least(p_days, 90))) group by kind) c),
     'top', (select coalesce(jsonb_agg(t order by (t->>'n')::int desc), '[]') from (

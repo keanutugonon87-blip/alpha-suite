@@ -46,6 +46,7 @@ const TABS = [
   { id: 'requests', label: 'Budget', load: () => import('./requests.js').then(m => m.mountRequests), roles: ['mayor', 'vp_internal', 'vice_mayor', 'secretary', 'treasurer', 'auditor', 'marshall', 'sails', 'pio'] },
   { id: 'access', label: 'Student access', load: () => import('./access.js').then(m => m.mountAccess), roles: ['secretary', 'vp_internal', 'mayor'] },
   { id: 'reqlog', label: 'Request log', load: () => import('./access.js').then(m => m.mountReqLog), roles: ['secretary', 'vp_internal', 'mayor'] },
+  { id: 'helplog', label: 'Help Desk', load: () => import('./helplog.js').then(m => m.mountHelpLog), roles: ['secretary', 'vp_internal', 'mayor'] },
   { id: 'fundreq', label: 'Fund requests', load: () => import('./fundreq.js').then(m => m.mountFundReq), roles: ['treasurer', 'auditor', 'secretary', 'vp_internal', 'mayor'] },
   { id: 'students', label: 'Students', load: () => import('./students.js').then(m => m.mountStudents), roles: ['mayor', 'vice_mayor', 'secretary', 'treasurer', 'auditor', 'class_secretary'] },
   { id: 'officers', label: 'Officers', load: () => import('./officers.js').then(m => m.mountOfficers), roles: ['mayor', 'vice_mayor', 'secretary', 'pio', 'treasurer', 'auditor', 'marshall', 'sails'] },
@@ -137,10 +138,10 @@ export async function renderStaff(root, tabId) {
   // Classroom level: no Budget tab (budget goes through the SAILS). The Class Mayor's SAILS Report tab holds the weekly report, the requests and the monthly pack.
   if (mode === 'class' || p.role === 'class_treasurer') tabs = tabs.filter(t => t.id !== 'requests');
   tabs = tabs.filter(t => t.id !== 'fundreq' || ['treasurer', 'auditor', 'secretary', 'vp_internal'].includes(p.role) && mode !== 'class' || p.real === 'sails_president');   // fund transparency: only these SAILS officers, never the Class Mayor or Class Treasurer
-  tabs = tabs.filter(t => (t.id !== 'access' && t.id !== 'reqlog') || ['secretary', 'vp_internal'].includes(p.role) && mode !== 'class' || p.real === 'sails_president');   // student access and the request log: Secretary, VP Internal, President
+  tabs = tabs.filter(t => (t.id !== 'access' && t.id !== 'reqlog' && t.id !== 'helplog') || ['secretary', 'vp_internal'].includes(p.role) && mode !== 'class' || p.real === 'sails_president');   // student access and the request log: Secretary, VP Internal, President
   if (mode === 'class') { if (tabId === 'pack') tabId = 'report'; tabs = tabs.filter(t => t.id !== 'pack').map(t => t.id === 'report' ? { ...t, label: 'SAILS Report', load: () => import('./classreport.js').then(m => m.mountSailsReport) } : t); }
   if (mode === 'class') tabs = tabs.filter(t => t.id !== 'vp').map(t => t.id === 'office' ? { ...t, label: 'Mayor Desk', load: () => import('./mayordesk.js').then(m => m.mountMayorDesk) } : t);
-  if (mode === 'pres') tabs = tabs.filter(t => t.id === 'office' || t.id === 'fundreq' || t.id === 'directives' || t.id === 'vp' || t.id === 'accounts' || t.id === 'system' || t.id === 'access' || t.id === 'reqlog' || t.id === 'archives');
+  if (mode === 'pres') tabs = tabs.filter(t => t.id === 'office' || t.id === 'fundreq' || t.id === 'directives' || t.id === 'vp' || t.id === 'accounts' || t.id === 'system' || t.id === 'access' || t.id === 'reqlog' || t.id === 'helplog' || t.id === 'archives');
   if (mode !== 'pres' && mode !== 'acting') tabs = tabs.filter(t => t.id !== 'report' || mode === 'class');
   // The President has one desk: Directives, VP Desk and Approvals sit inside it. Old links to #/staff/directives or #/staff/vp still land there.
   if (p.role === 'mayor' && mode !== 'class') { tabs = tabs.filter(t => t.id !== 'directives' && t.id !== 'vp').map(t => t.id === 'office' ? { ...t, load: () => import('./president.js').then(m => m.mountPresident) } : t); if (tabId === 'directives' || tabId === 'vp' || tabId === 'classup') { ctx.section = tabId; tabId = 'office'; } }
@@ -156,7 +157,7 @@ export async function renderStaff(root, tabId) {
   }
   // Related screens share one menu entry (Money, Class, Admin) with buttons to switch between them. Old links to a single screen still land in the right place.
   if (mode === 'class') tabs = tabs.filter(t => !['docs', 'duties', 'accounts', 'roles', 'system'].includes(t.id));   // Admin belongs to the SAILS President
-  const HUBS = [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'roles', 'system']]];
+  const HUBS = [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'roles', 'system']]];
   for (const [hid, hlabel, ids] of HUBS) {
     const members = tabs.filter(t => ids.includes(t.id)); if (members.length < 2) continue;
     if (members.some(m => m.id === tabId)) { ctx.section = tabId; tabId = hid; }
@@ -169,7 +170,7 @@ export async function renderStaff(root, tabId) {
   const PRIMARY = 4, extra = tabs.length > PRIMARY + 1 ? tabs.slice(PRIMARY) : [], inMore = extra.some(t => t.id === cur.id);
   const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
   // The side menu (wide screens) is grouped, each group folds away, and the whole menu can shrink to icons. Both choices are remembered.
-  const GROUPS = [['Overview', ['home', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'roles', 'system']]];
+  const GROUPS = [['Overview', ['home', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'roles', 'system']]];
   const NK = 'alpha-nav-collapsed', GK = 'alpha-nav-groups', rd = k => { try { return localStorage.getItem(k); } catch { return null; } }, wr = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   let navCollapsed = rd(NK) === '1', shut = new Set((() => { try { return JSON.parse(rd(GK) || '[]'); } catch { return []; } })());
   const btn = t0 => `<button data-t="${t0.id}" title="${esc(tabLabel(t0))}" class="${t0.id === cur.id ? 'on' : ''}${extra.includes(t0) ? ' xtra' : ''}" ${t0.id === cur.id ? 'aria-current="page"' : ''}>${icon(t0.id)}<span>${tabLabel(t0)}</span>${t0.id === 'treasury' || t0.id === 'money' ? '<i class="badge" id="bdg" hidden></i>' : t0.id === 'home' ? '<i class="badge" id="bdh" hidden></i>' : ''}</button>`;
