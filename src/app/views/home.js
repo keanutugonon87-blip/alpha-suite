@@ -81,12 +81,14 @@ export async function mountHome(el, ctx) {
     desk.forEach(d => items.push(d));
 
     const stat = (l, v, cls = '') => `<div class="stat ${cls}"><small>${l}</small><b>${v}</b></div>`;
+    const first = role === 'vp_internal' || (role === 'mayor' && ctx.mode === 'class');
+    const needs = `      <h3 class="sec">${items.length ? (first ? `Waiting for you · ${items.length}` : t('needsYou')) : t('allClear')}</h3>
+      <div class="card">${items.length ? items.map(([ic, t, s, h]) => `<button class="row todo-row" data-go="${h}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer"><span style="font-size:1.3rem;margin-right:10px">${ic}</span><div class="m"><b>${esc(t)}</b><small>${esc(s)}</small></div><span aria-hidden="true">›</span></button>`).join('')
+        : `<p class="empty"><b>${t('nothingWaiting')}</b>New approvals, due dates and sign-in problems will show up here.</p>`}</div>`;
     el.innerHTML = `<div class="card pad"><small class="muted">${new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })}</small>
       <h2 style="margin:2px 0 0;border:0;padding:0">${t('hello')}, ${esc(ctx.profile.full_name.split(' ')[0])}</h2><small class="muted">${ROLE_LABEL[role]}</small>${role === 'class_secretary' ? '<p class="muted" style="margin:8px 0 0">You answer to the <b>SAILS Secretary</b>, who sends you directives. The SAILS President oversees every officer and can direct you too. The attendance you take goes to the SAILS VP External.</p>' : ''}</div>
-      ${dutyCard(duties)}${vpCard(vpUp)}
-      <h3 class="sec">${items.length ? t('needsYou') : t('allClear')}</h3>
-      <div class="card">${items.length ? items.map(([ic, t, s, h]) => `<button class="row todo-row" data-go="${h}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer"><span style="font-size:1.3rem;margin-right:10px">${ic}</span><div class="m"><b>${esc(t)}</b><small>${esc(s)}</small></div><span aria-hidden="true">›</span></button>`).join('')
-        : `<p class="empty"><b>${t('nothingWaiting')}</b>New approvals, due dates and sign-in problems will show up here.</p>`}</div>
+      ${first ? needs : ''}${dutyCard(duties)}${vpCard(vpUp)}
+      ${first ? '' : needs}
       <h3 class="sec">${t('classNow')}</h3>
       <div class="grid">${tre ? stat(t('fundBal'), peso(tre.balance), 'gold') : ''}${vioOpen ? stat(t('openViol'), vioOpen.length) : ''}${signup ? stat(t('havePin'), `${signup.length - nopin} / ${signup.length}`) : ''}</div>`;
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));

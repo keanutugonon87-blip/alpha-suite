@@ -60,6 +60,7 @@ export const STEPS = [
   { v: 'v87', file: 'v87_archive_review_appeals.sql', does: 'Archives: the VP Internal reviews before the President decides; a Class Secretary can appeal a published document', check: mark('v87') },
   { v: 'v89', file: 'v89_lock_down_public_access.sql', does: 'Visitors who are not signed in are locked out of every table and internal function, free-text length caps, and a SQL safety audit', check: async () => { if (!(await mark('v89')())) return false; const r = await sb.rpc('v2_sql_audit'); return r.error ? null : r.data?.ok === true; } },
   { v: 'v90', file: 'v90_help_desk_log.sql', does: 'Help Desk log: questions the AI could not answer and thumbs up/down, for the officers to improve the guide', check: fn('v2_help_log_summary', { p_days: 1 }) },
+  { v: 'v91', file: 'v91_officer_alerts.sql', does: 'Officer alerts: send yourself a test notification and check this phone is registered', check: fn('v2_push_mine') },
   { v: 'v86', file: 'v86_archives.sql', does: 'Archives tab: the SAILS Secretary writes minutes and other non-confidential documents, the SAILS President approves, and approved documents show to students in Records', check: mark('v86') },
   { v: 'v70', file: 'v70_periods_by_class.sql', does: 'Line of Authority step 3b: every class has its own period and month close; students see their own class only', check: mark('v70') },
   { v: 'v43', file: 'v43_line_of_authority.sql', does: 'The President decides on what the VPs and Secretary send up, and no longer works inside the VP desks', check: null },

@@ -78,6 +78,21 @@ const KB = [
   { id: 'o-access', a: 'officer', r: ['vp_internal', 'sails_president', 'secretary'], k: 'student access approve approval queue pending decline revoke new students',
     q: ['How do I approve a new student?', 'Unsaon pag-aprobar sa bag-ong estudyante?'],
     t: ['Open Student access. The SAILS VP Internal approves first, then the SAILS President (who can also approve directly, decline with a reason, or revoke later). “Approve all” clears a batch once you have checked the names against the Class Mayor’s list. The Secretary can read the queue.', 'Ablihi ang Student access. Una mo-aprobar ang SAILS VP Internal, dayon ang SAILS President (pwede usab mo-aprobar diretso, mo-decline uban ang rason, o mo-revoke human). Ang “Approve all” mag-clear sa usa ka batch kung na-check na ang mga ngalan sa listahan sa Class Mayor. Ang Secretary makabasa sa queue.'], go: 'access' },
+  { id: 'o-alerts', a: 'officer', r: ['vp_internal', 'mayor', 'sails_president', 'secretary', 'treasurer', 'auditor'], k: 'alert alerts notification notifications buzz vibrate vibration push bell not working no sound test',
+    q: ['Why do I get no notifications, and how do I make my phone buzz?', 'Nganong wala koy notification, ug unsaon pag-vibrate sa phone?'],
+    t: ['Tap the 🔔 bell at the top of the screen, then Turn on alerts and allow notifications. Tap Send me a test to check it. Android buzzes for every alert (longer for urgent ones). On iPhone, first Add to Home Screen, then open the app from its icon and turn alerts on; iPhone shows the banner and sound but does not allow web vibration. If the browser blocked notifications, allow them in the site settings and try again.', 'I-tap ang 🔔 sa taas, dayon Turn on alerts ug i-allow ang notifications. I-tap ang Send me a test aron masusi. Ang Android mo-vibrate; ang iPhone dili gyud mo-vibrate sa web apan makakita og banner ug sound kon naka Add to Home Screen.'] },
+  { id: 'o-waiting', a: 'officer', r: ['vp_internal', 'mayor'], k: 'waiting what needs me today pending to do first start where begin inbox',
+    q: ['Where do I see what is waiting for me?', 'Asa nako makita ang naghulat nako?'],
+    t: ['Open Today. The “Waiting for you” list is at the top, one row per item, and tapping a row opens the exact screen. Red numbers on the menu buttons show how many items wait in that section.', 'Ablihi ang Today. Naa sa taas ang “Waiting for you”; i-tap ang usa ka row aron moabli ang saktong screen.'], go: 'home' },
+  { id: 'o-report-up', a: 'officer', r: ['mayor'], k: 'report weekly vp internal send class mayor submit requests ask where report up',
+    q: ['Where does the Class Mayor send the weekly report or a request?', 'Asa mag-send ang Class Mayor og weekly report o request?'],
+    t: ['Open Report up. Build the weekly report, send it to the SAILS VP Internal, and use the same screen for requests and the monthly pack.', 'Ablihi ang Report up. Himoa ang weekly report ug i-send sa SAILS VP Internal; didto pud ang requests ug monthly pack.'], go: 'report' },
+  { id: 'o-class-mayors', a: 'officer', r: ['vp_internal'], k: 'class mayors reports review requests decide weekly where class reports asks',
+    q: ['Where do I review the Class Mayors’ reports and requests?', 'Asa nako i-review ang reports ug requests sa Class Mayors?'],
+    t: ['Open Class Mayors. Weekly reports and requests from each class are listed there. Open one to mark it reviewed, or approve or decline a request.', 'Ablihi ang Class Mayors. Naa didto ang weekly reports ug requests sa matag klase.'], go: 'classup' },
+  { id: 'o-money-where', a: 'officer', r: ['vp_internal', 'mayor'], k: 'money cash batches statements budget fund requests collect treasury balances where tools more',
+    q: ['Where are the money screens?', 'Asa makita ang mga screen sa kuwarta?'],
+    t: ['Open Money. Class Mayor: Treasury, Balances and Collect. SAILS VP Internal: Cash batches, Statements, Budget and Fund requests. Less-used items sit under More tools (Class Mayor) or Records (VP Internal).', 'Ablihi ang Money. Ang uban nga dili kanunay gamiton naa sa More tools o Records.'], go: 'money' },
   { id: 'o-cards', a: 'officer', r: ['secretary', 'vp_internal', 'vp_external'], k: 'make print qr cards import students batch csv roster add encode',
     q: ['How do I make QR cards or add students?', 'Unsaon paghimo og QR card o pagdugang og estudyante?'],
     t: ['Open Students and choose to make QR codes. Use Batch to paste a list or upload a CSV (Student ID, Name, Section). A header row is skipped. Tick “Add to the roster only” to add names now and make cards later. Only the SAILS President, VP Internal, VP External and Secretary can make cards. Hand each card only to its owner.', 'Ablihi ang Students ug pilia ang paghimo og QR codes. Gamita ang Batch sa pag-paste og listahan o pag-upload og CSV (Student ID, Name, Section). Ang unang laray nga header laktawan. I-tick ang “Add to the roster only” aron idugang ang mga ngalan karon ug mohimo og card unya. Ang SAILS President, VP Internal, VP External ug Secretary ra ang makahimo og card. Ihatag ang card sa tag-iya ra.'], go: 'students' },
@@ -170,7 +185,7 @@ async function loadQuota() {
 
 const me = () => { const h = window.__sailsHelp; return h ? { audience: 'officer', role: h.real === 'sails_president' ? 'sails_president' : h.role } : { audience: 'student', role: null }; };
 const L = (en, ceb) => getLang() === 'ceb' ? ceb : en;
-const SUGGEST = { student: ['access', 'waiting', 'pin', 'lostcard', 'fund', 'record', 'status', 'alerts'], officer: ['o-access', 'o-cards', 'o-archives', 'o-fundreq', 'o-chain', 'o-roles'] };
+const SUGGEST = { student: ['access', 'waiting', 'pin', 'lostcard', 'fund', 'record', 'status', 'alerts'], officer: ['o-waiting', 'o-alerts', 'o-access', 'o-cards', 'o-archives', 'o-fundreq', 'o-chain', 'o-roles'] };
 
 export function mountHelpDesk() {
   if (document.getElementById('hd-fab')) return;

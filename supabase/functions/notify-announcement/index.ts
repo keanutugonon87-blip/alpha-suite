@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     const { data } = ids.length ? await db.from('v2_push_subs').select('endpoint,p256dh,auth,user_id').in('user_id', ids) : { data: [] };
     const subs = (data ?? []) as (Sub & { user_id: string })[];
     await Promise.all(subs.flatMap((s) => items.filter((i) => i.user_id === s.user_id).map((it) =>
-      push(s, JSON.stringify({ title: String(it.title ?? 'Your duties').slice(0, 120), body: String(it.body ?? '').slice(0, 200), url: './#/staff/home' })))));
+      push(s, JSON.stringify({ title: String(it.title ?? 'Your duties').slice(0, 120), body: String(it.body ?? '').slice(0, 200), url: './#/staff/home', urgent: /🔴|urgent|overdue|alert test/i.test(String(it.title ?? '')) })))));
     return new Response(JSON.stringify({ sent, gone, failed }), { headers: { 'Content-Type': 'application/json' } });
   }
 

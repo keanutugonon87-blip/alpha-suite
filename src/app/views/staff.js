@@ -1,5 +1,6 @@
 import { t, getLang, setLang } from '../i18n.js';
 import { sb, esc, ROLE_LABEL, getProfile, onSync, queueSize, flushQueue, setSync, modal, watch } from '../core.js';
+import { openAlerts, mountAlertBanner, noteWaiting, resetWaiting } from '../alerts.js';
 /* Each screen is loaded only when it is opened, so students (who never sign in) do not download the officer screens. */
 
 const ICON = {
@@ -23,7 +24,7 @@ const ICON = {
   roles: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>',
   system: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
 };
-ICON.inspection = ICON.watch || ICON.home; ICON['pd-today'] = ICON.home; ICON['pd-approvals'] = ICON.office || ICON.home; ICON['pd-people'] = ICON.officers || ICON.home; ICON['pd-more'] = ICON.roles || ICON.home; ICON.report = ICON.docs || ICON.notices || ICON.home; ICON.classup = ICON.officers || ICON.home; ICON.receipts = '<path d="M4 13l2-8h12l2 8"/><path d="M4 13v6h16v-6h-5a3 3 0 0 1-6 0z"/>'; ICON.marshal = ICON.watch || ICON.home; ICON.procurement = ICON.receipts; ICON.batches = ICON.receipts || ICON.treasury; ICON.treqs = ICON.requests || ICON.receipts; ICON.statements = ICON.pack || ICON.docs || ICON.receipts; ICON.fundreq = ICON.requests || ICON.receipts; ICON.access = ICON.officers || ICON.accounts || ICON.home; ICON.reqlog = ICON.docs || ICON.receipts; ICON.money = ICON.treasury; ICON.class = ICON.watch; ICON.admin = ICON.roles;   // icons for the grouped entries
+ICON.tools = ICON.system; ICON.records = ICON.docs; ICON.inspection = ICON.watch || ICON.home; ICON['pd-today'] = ICON.home; ICON['pd-approvals'] = ICON.office || ICON.home; ICON['pd-people'] = ICON.officers || ICON.home; ICON['pd-more'] = ICON.roles || ICON.home; ICON.report = ICON.docs || ICON.notices || ICON.home; ICON.classup = ICON.officers || ICON.home; ICON.receipts = '<path d="M4 13l2-8h12l2 8"/><path d="M4 13v6h16v-6h-5a3 3 0 0 1-6 0z"/>'; ICON.marshal = ICON.watch || ICON.home; ICON.procurement = ICON.receipts; ICON.batches = ICON.receipts || ICON.treasury; ICON.treqs = ICON.requests || ICON.receipts; ICON.statements = ICON.pack || ICON.docs || ICON.receipts; ICON.fundreq = ICON.requests || ICON.receipts; ICON.access = ICON.officers || ICON.accounts || ICON.home; ICON.reqlog = ICON.docs || ICON.receipts; ICON.money = ICON.treasury; ICON.class = ICON.watch; ICON.admin = ICON.roles;   // icons for the grouped entries
 const TABS = [
   { id: 'home', label: 'Today', load: () => import('./home.js').then(m => m.mountHome), roles: ['mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio'] },
   { id: 'marshal', label: 'Marshal Desk', load: () => import('./marshal.js').then(m => m.mountMarshal), roles: ['general_marshal', 'dept_marshal'] },
@@ -61,7 +62,7 @@ const TABS = [
 ];
 
 const TABKEY = {'home': 'tabHome', 'treasury': 'tabTreasury', 'balances': 'tabBalances', 'watch': 'tabWatch', 'attendance': 'tabAttend', 'desk': 'tabDesk', 'vp': 'tabVp', 'requests': 'tabBudget', 'students': 'tabStudents', 'officers': 'tabOfficers', 'notices': 'tabNotices', 'accounts': 'tabAccounts', 'docs': 'tabDocs', 'duties': 'tabDuties', 'roles': 'tabRoles', 'system': 'tabSystem'};
-const tabLabel = t0 => TABKEY[t0.id] ? t(TABKEY[t0.id]) : t0.label;
+const tabLabel = t0 => t0.fixed ? t0.label : TABKEY[t0.id] ? t(TABKEY[t0.id]) : t0.label;
 function authScreen(root, mode = 'in', msg = '', ok = false) {
   root.innerHTML = `<div class="auth"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span>
     <h1 style="margin:10px 0 4px">SAILS ’28</h1><p class="muted" style="margin:0 0 14px">Officer sign in</p>
@@ -157,7 +158,15 @@ export async function renderStaff(root, tabId) {
   }
   // Related screens share one menu entry (Money, Class, Admin) with buttons to switch between them. Old links to a single screen still land in the right place.
   if (mode === 'class') tabs = tabs.filter(t => !['docs', 'duties', 'accounts', 'roles', 'system'].includes(t.id));   // Admin belongs to the SAILS President
-  const HUBS = [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'roles', 'system']]];
+  // The two busiest desks get a shorter menu named by task. Rarely used tools sit in one hub instead of the main bar.
+  const slim = p.role === 'vp_internal' && mode !== 'pres' && !deputy ? 'vpi' : mode === 'class' ? 'cm' : null;
+  if (slim === 'cm') tabs = tabs.map(t => t.id === 'report' ? { ...t, label: 'Report up', fixed: true } : t.id === 'office' ? { ...t, label: 'Meetings', fixed: true } : t.id === 'desk' ? { ...t, label: 'Collect', fixed: true } : t);
+  if (slim === 'vpi') tabs = tabs.map(t => t.id === 'vp' ? { ...t, label: 'VP Desk', fixed: true } : t.id === 'access' ? { ...t, label: 'Student access', fixed: true } : t);
+  const HUBS = slim === 'cm'
+    ? [['money', 'Money', ['treasury', 'balances', 'desk']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['tools', 'More tools', ['procurement', 'treqs', 'batches', 'statements', 'mayorfunds', 'access', 'reqlog', 'helplog', 'archives']]]
+    : slim === 'vpi'
+    ? [['money', 'Money', ['batches', 'statements', 'requests', 'fundreq']], ['records', 'Records', ['receipts', 'archives', 'access', 'reqlog', 'helplog']]]
+    : [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'roles', 'system']]];
   for (const [hid, hlabel, ids] of HUBS) {
     const members = tabs.filter(t => ids.includes(t.id)); if (members.length < 2) continue;
     if (members.some(m => m.id === tabId)) { ctx.section = tabId; tabId = hid; }
@@ -165,12 +174,15 @@ export async function renderStaff(root, tabId) {
     tabs = tabs.filter(t => !members.includes(t)); tabs.splice(Math.min(at, tabs.length), 0, { id: hid, label: hlabel, roles: [], load: () => { members.forEach(t => t.load().catch(() => {})); return import('./hub.js').then(m => (e2, c2) => m.mountHub(e2, c2, hid, members.map(t => [t.id, tabLabel(t), t.load]))); } });
   }
   if (deputy) tabs.splice(1, 0, { id: 'office', label: 'President Desk', roles: [], load: () => import('./president.js').then(m => (e2, c2) => m.mountPresident(e2, { ...c2, mode: 'pres', profile: { ...c2.profile, role: 'mayor' } })) });
+  { const ORDER = slim === 'cm' ? ['home', 'directives', 'report', 'class', 'money', 'office', 'tools'] : slim === 'vpi' ? ['home', 'classup', 'directives', 'procurement', 'vp', 'money', 'records'] : null;
+    if (ORDER) { const at = id => { const i = ORDER.indexOf(id); return i < 0 ? 99 : i; }; tabs = tabs.map((t, i) => [t, i]).sort((a, b) => at(a[0].id) - at(b[0].id) || a[1] - b[1]).map(x => x[0]); } }
+  const hubOf = {}; for (const [hid, , ids] of HUBS) ids.forEach(i => { hubOf[i] = hid; });
   const cur = tabs.find(t => t.id === tabId) || tabs[0];
   // On a phone the bar holds 4 sections and a "More" button; on a wide screen the side menu lists them all.
   const PRIMARY = 4, extra = tabs.length > PRIMARY + 1 ? tabs.slice(PRIMARY) : [], inMore = extra.some(t => t.id === cur.id);
   const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
   // The side menu (wide screens) is grouped, each group folds away, and the whole menu can shrink to icons. Both choices are remembered.
-  const GROUPS = [['Overview', ['home', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'roles', 'system']]];
+  const GROUPS = [['Overview', ['home', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin', 'tools', 'records', 'procurement', 'classup']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'roles', 'system']]];
   const NK = 'alpha-nav-collapsed', GK = 'alpha-nav-groups', rd = k => { try { return localStorage.getItem(k); } catch { return null; } }, wr = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   let navCollapsed = rd(NK) === '1', shut = new Set((() => { try { return JSON.parse(rd(GK) || '[]'); } catch { return []; } })());
   const btn = t0 => `<button data-t="${t0.id}" title="${esc(tabLabel(t0))}" class="${t0.id === cur.id ? 'on' : ''}${extra.includes(t0) ? ' xtra' : ''}" ${t0.id === cur.id ? 'aria-current="page"' : ''}>${icon(t0.id)}<span>${tabLabel(t0)}</span>${t0.id === 'treasury' || t0.id === 'money' ? '<i class="badge" id="bdg" hidden></i>' : t0.id === 'home' ? '<i class="badge" id="bdh" hidden></i>' : ''}</button>`;
@@ -179,14 +191,16 @@ export async function renderStaff(root, tabId) {
     const open = !shut.has(name) || items.some(t0 => t0.id === cur.id);
     return `<div class="grp${open ? '' : ' shut'}" data-g="${name}"><button class="gh" type="button" aria-expanded="${open}"><span>${name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="gb">${items.map(btn).join('')}</div></div>`; }).join('');
   root.innerHTML = `<div class="top"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><div class="t"><b>SAILS ’28</b><small>${esc(p.full_name)} · ${p.real ? ROLE_LABEL[p.real] : p.role === 'mayor' && mode === 'class' ? 'Class Mayor' : ROLE_LABEL[p.role]}</small></div>
-    <span class="chip" id="sync"><i></i><span>Live</span></span><button class="btn ghost sm" id="lg" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button class="btn ghost sm" id="out">${t('signout')}</button></div>
-    <div class="banner" id="bn" hidden></div>
+    <span class="chip" id="sync"><i></i><span>Live</span></span><button class="btn ghost sm" id="bell" aria-label="Alerts" title="Alerts">🔔</button><button class="btn ghost sm" id="lg" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button class="btn ghost sm" id="out">${t('signout')}</button></div>
+    <div class="banner" id="bn" hidden></div><div class="banner alert-strip" id="alb" hidden></div>
     <div class="shell${navCollapsed ? ' nav-c' : ''}"><nav class="tabs" aria-label="Sections"><button class="navtoggle" id="nt" type="button" aria-expanded="${navCollapsed ? 'false' : 'true'}" aria-label="Collapse or expand the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Hide menu</span></button>${navHtml}${extra.length ? `<button class="more${inMore ? ' on' : ''}" id="more" aria-haspopup="dialog" aria-label="More sections"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${inMore ? tabLabel(cur) : t('more')}</span></button>` : ''}</nav><main id="view"></main></div>`;
   const off = onSync((s, d, q) => {
     const c = root.querySelector('#sync'), bn = root.querySelector('#bn'); if (!c) return; c.className = 'chip ' + s;
     c.querySelector('span').textContent = (q ? `${q} waiting · ` : '') + { live: 'Live', syncing: 'Syncing…', offline: 'Offline', error: 'Sync error' }[s]; c.title = d || '';
     bn.hidden = !q; bn.textContent = q ? `${q} entr${q > 1 ? 'ies are' : 'y is'} saved on this device and will be sent when you're back online.` : '';
   });
+  root.querySelector('#bell').onclick = () => openAlerts();
+  mountAlertBanner(root.querySelector('#alb')); const onAl = () => mountAlertBanner(root.querySelector('#alb')); document.addEventListener('sails-alerts', onAl);
   root.querySelector('#lg').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); location.reload(); };
   root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
   root.querySelector('#nt').onclick = () => { navCollapsed = !navCollapsed; root.querySelector('.shell').classList.toggle('nav-c', navCollapsed); root.querySelector('#nt').setAttribute('aria-expanded', String(!navCollapsed)); wr(NK, navCollapsed ? '1' : '0'); };
@@ -202,7 +216,13 @@ export async function renderStaff(root, tabId) {
     count(); try { stopBadge = watch(['v2_entries'], () => count()) || stopBadge; } catch { /* realtime unavailable: the number refreshes on the next visit */ }
   }
   // a number on Today shows how much is waiting on the desks (budget, VP, records)
-  const homeBadge = () => import('./inbox.js').then(m => m.deskItems(ctx)).then(l => { const b = root.querySelector('#bdh'); if (b) { b.hidden = !l.length; b.textContent = l.length > 9 ? '9+' : l.length; } }).catch(() => {});
+  const paintTabs = l => {
+    root.querySelectorAll('.tabs i.tb').forEach(i => i.remove()); root.querySelectorAll('.moregrid i.tb').forEach(i => i.remove());
+    const by = {}; l.forEach(it => { const k = hubOf[it[3]] || it[3]; by[k] = (by[k] || 0) + 1; });
+    for (const [k, n] of Object.entries(by)) { if (k === 'home') continue; root.querySelectorAll(`.tabs button[data-t="${k}"]`).forEach(b => b.insertAdjacentHTML('beforeend', `<i class="badge tb">${n > 9 ? '9+' : n}</i>`)); }
+  };
+  const homeBadge = () => import('./inbox.js').then(m => m.deskItems(ctx)).then(l => { const b = root.querySelector('#bdh'); if (b) { b.hidden = !l.length; b.textContent = l.length > 9 ? '9+' : l.length; } paintTabs(l); noteWaiting(l.length); }).catch(() => {});
+  resetWaiting();
   homeBadge(); let stopHome = () => {}; try { stopHome = watch(['v2_budget_requests', 'v2_liquidations', 'v2_office_records', 'v2_vp_meetings', 'v2_vp_partners', 'v2_vp_activities', 'v2_vp_delegations'], homeBadge) || stopHome; } catch { /* refreshes on the next visit */ }
   const view = root.querySelector('#view');
   let stop = null;
@@ -210,5 +230,5 @@ export async function renderStaff(root, tabId) {
   catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Couldn't load ${cur.label}.</b><p class="muted">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Reload</button></div>`; }
   flushQueue();
   setTimeout(() => tabs.forEach(t => t.load().catch(() => {})), 2000);   // fetch the other screens in the background so they also open offline
-  return () => { off(); stop && stop(); typeof stopBadge === 'function' && stopBadge(); typeof stopHome === 'function' && stopHome(); };
+  return () => { document.removeEventListener('sails-alerts', onAl); off(); stop && stop(); typeof stopBadge === 'function' && stopBadge(); typeof stopHome === 'function' && stopHome(); };
 }
