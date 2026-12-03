@@ -595,3 +595,11 @@ html[data-theme=dark] .hd-chip:hover{background:#1c3260}
 .hd-av.think .wh-spin{animation:whspin 2.2s linear infinite}
 @keyframes whspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.hd-av.think .wh-spin{animation:none}}
+/* Timon: life */
+.wh-eye{transform-box:fill-box;transform-origin:center;animation:whblink 4.6s infinite}
+@keyframes whblink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.hd-av,.hd-fab span{animation:whbob 3.4s ease-in-out infinite}
+@keyframes whbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.hd-av{cursor:pointer}.hd-av.spin1 .wh-spin{animation:whspin .8s ease-in-out 1}
+.hd-think{font-size:.88rem;color:var(--soft);font-style:italic}
+@media (prefers-reduced-motion:reduce){.wh-eye,.hd-av,.hd-fab span{animation:none}}

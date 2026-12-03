@@ -178,7 +178,7 @@ async function callAI(body) {
 const SCREEN = { home: 'Today (what is waiting for me)', directives: 'Directives', report: 'Report up (weekly report to the VP Internal)', classup: 'Class Mayors (reports and requests)', office: 'Desk / Meetings', treasury: 'Treasury', balances: 'Balances', desk: 'Collect', money: 'Money', class: 'Class', tools: 'More tools', records: 'Records', vp: 'VP Desk', procurement: 'Initiatives', access: 'Student access', students: 'Students', watch: 'Watch', attendance: 'Attendance', archives: 'Archives', helplog: 'Help Desk log', accounts: 'Accounts', system: 'System' };
 const screen = () => { const m = location.hash.match(/^#\/staff\/?([a-z-]*)/); return m ? (SCREEN[m[1] || 'home'] || m[1] || 'Today') : /^#\/welcome/.test(location.hash) ? 'Welcome page' : 'Public page'; };
 async function askAI(text, audience, role) {
-  const { r, d } = await callAI({ q: text, audience, role, screen: screen(), lang: getLang(), ctx: context(audience), hist: HIST.slice(-4) });
+  const { r, d } = await callAI({ q: text, audience, role, screen: screen(), lang: getLang(), ctx: context(audience), hist: HIST.slice(-6) });
   if (typeof d.left === 'number') QUOTA = { left: d.left, limit: d.limit };
   if (r.status === 429 && (d.error === 'daily' || d.error === 'full')) { const e = new Error(d.error); e.quota = d.error; throw e; }
   if (!r.ok || !d.text) throw new Error(d.error || 'fail');
@@ -206,16 +206,24 @@ const ROLE_SUGGEST = {
 
 /* Timon: a little brass ship's wheel with a face. The mood changes the face; "think" also spins the wheel. */
 const FACES = {
-  happy: '<g fill="#0c1f5c"><ellipse cx="86" cy="92" rx="4.5" ry="6.5"/><ellipse cx="114" cy="92" rx="4.5" ry="6.5"/></g><circle cx="87.5" cy="89.5" r="1.8" fill="#fff"/><circle cx="115.5" cy="89.5" r="1.8" fill="#fff"/><path d="M86 108 Q100 122 114 108" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
-  think: '<g fill="#0c1f5c"><ellipse cx="88" cy="90" rx="4.5" ry="6.5"/><ellipse cx="116" cy="90" rx="4.5" ry="6.5"/></g><circle cx="89.5" cy="86.5" r="1.8" fill="#fff"/><circle cx="117.5" cy="86.5" r="1.8" fill="#fff"/><path d="M92 112 H108" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  happy: '<g class="wh-eye" fill="#0c1f5c"><ellipse cx="86" cy="92" rx="4.5" ry="6.5"/><ellipse cx="114" cy="92" rx="4.5" ry="6.5"/></g><circle cx="87.5" cy="89.5" r="1.8" fill="#fff"/><circle cx="115.5" cy="89.5" r="1.8" fill="#fff"/><path d="M86 108 Q100 122 114 108" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  think: '<g class="wh-eye" fill="#0c1f5c"><ellipse cx="88" cy="90" rx="4.5" ry="6.5"/><ellipse cx="116" cy="90" rx="4.5" ry="6.5"/></g><circle cx="89.5" cy="86.5" r="1.8" fill="#fff"/><circle cx="117.5" cy="86.5" r="1.8" fill="#fff"/><path d="M92 112 H108" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
   unsure: '<g fill="#0c1f5c"><ellipse cx="86" cy="94" rx="4.5" ry="6.5"/><ellipse cx="114" cy="94" rx="4.5" ry="6.5"/></g><path d="M76 82 L92 86 M124 82 L108 86" stroke="#0c1f5c" stroke-width="3.5" stroke-linecap="round"/><path d="M88 116 Q100 106 112 116" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
-  cheer: '<g fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"><path d="M78 94 Q86 82 94 94"/><path d="M106 94 Q114 82 122 94"/></g><path d="M82 106 Q100 130 118 106Z" fill="#0c1f5c"/>',
-  listen: '<g fill="#0c1f5c"><ellipse cx="86" cy="92" rx="6" ry="8"/><ellipse cx="114" cy="92" rx="6" ry="8"/></g><circle cx="88" cy="89" r="2.4" fill="#fff"/><circle cx="116" cy="89" r="2.4" fill="#fff"/><ellipse cx="100" cy="114" rx="5" ry="4" fill="#0c1f5c"/>',
+  sleepy: '<g fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"><path d="M78 94 Q86 100 94 94"/><path d="M106 94 Q114 100 122 94"/></g><path d="M92 112 Q100 117 108 112" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/><text x="150" y="60" font-size="26" font-weight="700" fill="#7cc4ec">z</text>',
+  worried: '<g fill="#0c1f5c"><ellipse cx="86" cy="94" rx="5" ry="7"/><ellipse cx="114" cy="94" rx="5" ry="7"/></g><path d="M76 84 L92 80 M124 84 L108 80" stroke="#0c1f5c" stroke-width="3.5" stroke-linecap="round"/><path d="M90 116 Q100 109 110 116" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  wink: '<g fill="#0c1f5c"><ellipse cx="86" cy="92" rx="4.5" ry="6.5"/></g><path d="M106 92 Q114 86 122 92" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/><path d="M86 108 Q100 122 114 108" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  cheer: '<g fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"><path d="M78 94 Q86 82 94 94"/><path d="M106 94 Q114 82 122 94"/></g><path d="M82 106 Q100 130 118 106Z" fill="#0c1f5c"/><g stroke="#ffd36b" stroke-width="5" stroke-linecap="round"><path d="M176 20v14M169 27h14"/><path d="M22 24v10M17 29h10"/><path d="M170 150v10M165 155h10"/></g>',
+  listen: '<g class="wh-eye" fill="#0c1f5c"><ellipse cx="86" cy="92" rx="6" ry="8"/><ellipse cx="114" cy="92" rx="6" ry="8"/></g><circle cx="88" cy="89" r="2.4" fill="#fff"/><circle cx="116" cy="89" r="2.4" fill="#fff"/><ellipse cx="100" cy="114" rx="5" ry="4" fill="#0c1f5c"/>',
 };
+const hourPH = () => (new Date().getUTCHours() + 8) % 24;
+const baseMood = () => { const h = hourPH(); return h >= 22 || h < 5 ? 'sleepy' : 'happy'; };
+const hello = () => { const h = hourPH(); return h < 5 ? ['Still up?', 'Wala pa ka natulog?'] : h < 12 ? ['Good morning!', 'Maayong buntag!'] : h < 18 ? ['Good afternoon!', 'Maayong hapon!'] : ['Good evening!', 'Maayong gabii!']; };
+const THINK = [['Checking the logbook…', 'Nagtan-aw sa logbook…'], ['Charting a course…', 'Nag-chart og kurso…'], ['Asking the crew…', 'Nangutana sa crew…'], ['Reading the guide…', 'Nagbasa sa guide…']];
+const QUIPS = [['Wheel spinning, answers coming! Ask me anything.', 'Naglanog ang wheel! Pangutana lang.'], ['Steady as she goes. What do you need?', 'Hinay-hinay lang. Unsay kinahanglan nimo?'], ['I never sleep… okay, only after 10 PM.', 'Dili ko matulog… okay, pagkahuman lang sa alas-10.']];
 function wheel(mood = 'happy') {
-  return `<svg viewBox="0 0 200 200" aria-hidden="true"><g class="wh-spin"><g stroke="#c9902b" stroke-width="9" stroke-linecap="round"><path d="M100 100V14M100 100v86M100 100H14M100 100h86M100 100L39 39M100 100l61 61M100 100l61-61M100 100l-61 61"/></g><g fill="#e0b04a" stroke="#6b470a" stroke-width="3"><circle cx="100" cy="14" r="9"/><circle cx="100" cy="186" r="9"/><circle cx="14" cy="100" r="9"/><circle cx="186" cy="100" r="9"/><circle cx="39" cy="39" r="9"/><circle cx="161" cy="161" r="9"/><circle cx="161" cy="39" r="9"/><circle cx="39" cy="161" r="9"/></g><circle cx="100" cy="100" r="62" fill="none" stroke="#e0b04a" stroke-width="13"/></g><circle cx="100" cy="100" r="44" fill="#f7e2a8" stroke="#6b470a" stroke-width="4"/><circle cx="72" cy="112" r="6" fill="#ff9a8e" opacity=".7"/><circle cx="128" cy="112" r="6" fill="#ff9a8e" opacity=".7"/>${FACES[mood] || FACES.happy}</svg>`;
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><g class="wh-spin"><g stroke="#c9902b" stroke-width="9" stroke-linecap="round"><path d="M100 100V14M100 100v86M100 100H14M100 100h86M100 100L39 39M100 100l61 61M100 100l61-61M100 100l-61 61"/></g><g fill="#e0b04a" stroke="#6b470a" stroke-width="3"><circle cx="100" cy="14" r="9"/><circle cx="100" cy="186" r="9"/><circle cx="14" cy="100" r="9"/><circle cx="186" cy="100" r="9"/><circle cx="39" cy="39" r="9"/><circle cx="161" cy="161" r="9"/><circle cx="161" cy="39" r="9"/><circle cx="39" cy="161" r="9"/></g><circle cx="100" cy="100" r="62" fill="none" stroke="#e0b04a" stroke-width="13"/></g><circle cx="100" cy="100" r="44" fill="#f7e2a8" stroke="#6b470a" stroke-width="4"/><circle cx="72" cy="112" r="6" fill="#ff9a8e" opacity=".7"/><circle cx="128" cy="112" r="6" fill="#ff9a8e" opacity=".7"/>${FACES[mood] || FACES.happy}<path d="M62 72Q100 34 138 72Q100 62 62 72Z" fill="#0c1f5c"/><rect x="60" y="69" width="80" height="7" rx="3.5" fill="#0c1f5c"/><circle cx="100" cy="55" r="4.5" fill="#e0b04a"/></svg>`;
 }
-const WHEEL = wheel('happy');
+const WHEEL = wheel(baseMood());
 /* Bot text: keep line breaks, turn "1. step" lines into a real numbered list. */
 function rich(text) {
   const out = []; let list = null;
@@ -239,7 +247,7 @@ export function mountHelpDesk() {
   function mood(m, back = 0) {
     clearTimeout(moodT);
     const av = panel?.querySelector('.hd-av'); if (av) { av.innerHTML = wheel(m); av.classList.toggle('think', m === 'think'); }
-    if (back) moodT = setTimeout(() => mood('happy'), back);
+    if (back) moodT = setTimeout(() => mood(baseMood()), back);
   }   // kept: the chat survives closing the panel
 
   const ans = (e, go) => {
@@ -255,7 +263,7 @@ export function mountHelpDesk() {
   }
   function welcome() {
     log.innerHTML = '';
-    say(`<b>${esc(L('Hi, I’m Timon! Where are you stuck?', 'Hi, ako si Timon! Asa ka nasamok?'))}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
+    say(`<b>${esc(`${L(hello()[0], hello()[1])} ${L('I’m Timon. Where are you stuck?', 'Ako si Timon. Asa ka nasamok?')}`)}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
     wire(log);
   }
   function showQuota() {
@@ -282,12 +290,13 @@ export function mountHelpDesk() {
       } catch { /* fall through to the normal answer */ }
     }
     mood('think');
-    const w = say('<span class="hd-dots" aria-label="Typing"><i></i><i></i><i></i></span>', 'bot');
+    const tk = THINK[Math.floor(Math.random() * THINK.length)];
+    const w = say(`<span class="hd-dots" aria-label="Typing"><i></i><i></i><i></i></span> <span class="hd-think">${esc(L(tk[0], tk[1]))}</span>`, 'bot');
     try {
       if (QUOTA && QUOTA.left <= 0) { const e = new Error('daily'); e.quota = 'daily'; throw e; }
       const d = await askAI(t, audience, role);
       showQuota();
-      mood(d.unsure ? 'unsure' : 'happy', d.unsure ? 4000 : 0);
+      mood(d.unsure ? 'unsure' : (QUOTA && QUOTA.left <= 2 ? 'worried' : baseMood()), d.unsure ? 4000 : 0);
       let goId = null;
       if (audience === 'officer') { const gm = d.text.match(/^\s*GO:\s*([a-z-]+)\s*$/im); if (gm) { d.text = d.text.replace(gm[0], '').replace(/\n{3,}/g, '\n\n').trim(); if (navList().some(x => x[0] === gm[1])) goId = gm[1]; } }
       const top = audience === 'officer' && !goId ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
@@ -307,7 +316,7 @@ export function mountHelpDesk() {
       return;
     } catch (e) {
       mood('unsure', 4000);
-      if (e.quota === 'daily') QUOTA = { left: 0, limit: QUOTA?.limit ?? 15 };
+      if (e.quota === 'daily') QUOTA = { left: 0, limit: QUOTA?.limit ?? 20 };
       if (e.quota === 'full') QUOTA = QUOTA || null;
       showQuota();
       if (e.quota) say(esc(e.quota === 'full'
@@ -332,8 +341,10 @@ export function mountHelpDesk() {
     panel.querySelector('#hd-mic')?.addEventListener('click', e => {
       const r = new SR(); r.lang = getLang() === 'ceb' ? 'fil-PH' : 'en-PH'; r.interimResults = false; const b = e.currentTarget; b.classList.add('on'); mood('listen');
       r.onresult = ev => { const v = ev.results[0][0].transcript; panel?.querySelector('#hd-q') && (panel.querySelector('#hd-q').value = ''); ask(v); };
-      r.onend = r.onerror = () => { b.classList.remove('on'); mood('happy'); }; try { r.start(); } catch { b.classList.remove('on'); }
+      r.onend = r.onerror = () => { b.classList.remove('on'); mood(baseMood()); }; try { r.start(); } catch { b.classList.remove('on'); }
     });
+    panel.querySelector('.hd-av').onclick = () => { const q = QUIPS[Math.floor(Math.random() * QUIPS.length)]; mood('wink', 2200); panel.querySelector('.hd-av').classList.add('spin1'); setTimeout(() => panel?.querySelector('.hd-av')?.classList.remove('spin1'), 900); say(esc(L(q[0], q[1])), 'bot'); };
+    let typeT = 0; panel.querySelector('#hd-q').addEventListener('input', () => { if (!panel.querySelector('.hd-av.think')) mood('listen'); clearTimeout(typeT); typeT = setTimeout(() => { if (!panel?.querySelector('.hd-av.think')) mood(baseMood()); }, 1500); });
     panel.querySelector('#hd-new').onclick = () => { HIST.length = 0; kept = null; welcome(); };
     panel.querySelector('#hd-close').onclick = close;
     panel.querySelector('#hd-lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); close(); open(); };
