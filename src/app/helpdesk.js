@@ -255,7 +255,7 @@ export function mountHelpDesk() {
   }
   function welcome() {
     log.innerHTML = '';
-    say(`<b>${esc(L('Hi, I am Timon! ⚓', 'Hi, ako si Timon! ⚓'))}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
+    say(`<b>${esc(L('Hi, I’m Timon! Where are you stuck?', 'Hi, ako si Timon! Asa ka nasamok?'))}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
     wire(log);
   }
   function showQuota() {
