@@ -177,6 +177,7 @@ export async function renderStaff(root, tabId) {
   { const ORDER = slim === 'cm' ? ['home', 'directives', 'report', 'class', 'money', 'office', 'tools'] : slim === 'vpi' ? ['home', 'classup', 'directives', 'procurement', 'vp', 'money', 'records'] : null;
     if (ORDER) { const at = id => { const i = ORDER.indexOf(id); return i < 0 ? 99 : i; }; tabs = tabs.map((t, i) => [t, i]).sort((a, b) => at(a[0].id) - at(b[0].id) || a[1] - b[1]).map(x => x[0]); } }
   const hubOf = {}; for (const [hid, , ids] of HUBS) ids.forEach(i => { hubOf[i] = hid; });
+  if (window.__sailsHelp) window.__sailsHelp.ctx = ctx;   // lets Timon list what is waiting, on this phone only
   const cur = tabs.find(t => t.id === tabId) || tabs[0];
   // On a phone the bar holds 4 sections and a "More" button; on a wide screen the side menu lists them all.
   const PRIMARY = 4, extra = tabs.length > PRIMARY + 1 ? tabs.slice(PRIMARY) : [], inMore = extra.some(t => t.id === cur.id);

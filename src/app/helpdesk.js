@@ -157,8 +157,15 @@ export function search(text, audience, role) {
 }
 
 // The AI gets the whole guide for this audience (it is small), so it never misses a topic.
+function navList() {
+  if (me().audience !== 'officer') return [];
+  return [...document.querySelectorAll('.tabs button[data-t]')].map(b => [b.dataset.t, (b.title || b.textContent || '').trim()]).filter(x => x[0] && x[1]);
+}
 function context(audience) {
-  return INDEX.filter(x => x.e.a === 'both' || x.e.a === audience).map(x => x.e.q[0] + '\n' + x.e.t[0]);
+  const g = INDEX.filter(x => x.e.a === 'both' || x.e.a === audience).map(x => x.e.q[0] + '\n' + x.e.t[0]);
+  const nav = navList();
+  if (nav.length) g.push('SCREENS THIS OFFICER CAN OPEN RIGHT NOW (id = name)\n' + nav.map(([id, l]) => `${id} = ${l}`).join('\n') + '\nWhen the person asks where something is or wants to go somewhere, answer briefly and add a line exactly like: GO: <id> using one id from this list. Only add it when it clearly fits.');
+  return g;
 }
 const AI_URL = 'https://gxwgkbplscsduscoeoph.supabase.co/functions/v1/help-ai';
 const HIST = [];   // last few turns, so follow-up questions like "and then?" make sense
@@ -189,6 +196,8 @@ const me = () => { const h = window.__sailsHelp; return h ? { audience: 'officer
 const L = (en, ceb) => getLang() === 'ceb' ? ceb : en;
 const SUGGEST = { student: ['access', 'waiting', 'pin', 'lostcard', 'fund', 'record', 'status', 'alerts'], officer: ['o-waiting', 'o-alerts', 'o-access', 'o-cards', 'o-archives', 'o-fundreq', 'o-chain', 'o-roles'] };
 
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WAIT = /\b(waiting|pending|to ?do|need(s|ed)? (me|my)|my tasks?|inbox|naghulat|unsay (akong )?buhaton|asa na)\b/i;
 const ROLE_SUGGEST = {
   vp_internal: ['o-waiting', 'o-class-mayors', 'o-alerts', 'o-access', 'o-money-where', 'o-chain'],
   mayor: ['o-waiting', 'o-report-up', 'o-alerts', 'o-money-where', 'o-roles', 'o-chain'],
@@ -234,20 +243,32 @@ export function mountHelpDesk() {
     const t = text.trim(); if (!t) return;
     const { audience, role } = me();
     say(esc(t), 'me');
+    if (audience === 'officer' && WAIT.test(t) && window.__sailsHelp?.ctx) {
+      try {
+        const items = await (await import('./views/inbox.js')).deskItems(window.__sailsHelp.ctx);
+        say(items.length ? `<b>${esc(L(`${items.length} thing${items.length === 1 ? '' : 's'} waiting for you:`, `${items.length} ka butang ang naghulat nimo:`))}</b>${items.slice(0, 8).map(([ic, tx, sub, tab]) => `<a class="hd-wait" href="#/staff/${esc(tab)}"><span>${ic}</span><span>${esc(tx)}<small>${esc(sub)}</small></span></a>`).join('')}<p class="hd-s">${esc(L('This list was made on your phone from your own screens. Nothing was sent to the AI.', 'Gihimo kini sa imong phone gikan sa imong mga screen. Walay gipadala sa AI.'))}</p>`
+          : esc(L('Nothing is waiting for you right now. 🎉 New items will show on Today and buzz your phone if alerts are on.', 'Walay naghulat nimo karon. 🎉 Makita ang bag-o sa Today.')), 'bot');
+        return;
+      } catch { /* fall through to the normal answer */ }
+    }
     const w = say('<span class="hd-dots" aria-label="Typing"><i></i><i></i><i></i></span>', 'bot');
     try {
       if (QUOTA && QUOTA.left <= 0) { const e = new Error('daily'); e.quota = 'daily'; throw e; }
       const d = await askAI(t, audience, role);
       showQuota();
-      const top = audience === 'officer' ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
-      const openBtn = top ? `<a class="btn ghost sm hd-open" href="#/staff/${top.e.go}">${esc(L('Open it', 'Ablihi'))} →</a>` : '';
+      let goId = null;
+      if (audience === 'officer') { const gm = d.text.match(/^\s*GO:\s*([a-z-]+)\s*$/im); if (gm) { d.text = d.text.replace(gm[0], '').replace(/\n{3,}/g, '\n\n').trim(); if (navList().some(x => x[0] === gm[1])) goId = gm[1]; } }
+      const top = audience === 'officer' && !goId ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
+      const goLabel = goId ? (navList().find(x => x[0] === goId) || [])[1] : '';
+      const openBtn = goId ? `<a class="btn ghost sm hd-open" href="#/staff/${goId}">${esc(L('Open ', 'Ablihi ') + goLabel)} →</a>` : top ? `<a class="btn ghost sm hd-open" href="#/staff/${top.e.go}">${esc(L('Open it', 'Ablihi'))} →</a>` : '';
       const nx = (d.next || []).map(x => `<button type="button" class="hd-chip hd-nx" data-q="${esc(x)}">${esc(x)}</button>`).join('');
       w.innerHTML = `${esc(d.text).replace(/\n/g, '<br>')}
         ${openBtn}
         ${d.unsure ? `<p class="hd-s">${esc(L('I have noted this question so the officers can add a proper answer.', 'Gi-tala nako kini nga pangutana aron makadugang ang mga officer og husto nga tubag.'))}</p>` : ''}
         ${nx ? `<div class="hd-chips">${nx}</div>` : ''}
-        <div class="hd-fb"><button type="button" data-fb="up" aria-label="Helpful">👍</button><button type="button" data-fb="down" aria-label="Not helpful">👎</button><span class="hd-ai">${esc(L('AI answer', 'Tubag sa AI'))}</span></div>`;
+        <div class="hd-fb"><button type="button" data-fb="up" aria-label="Helpful">👍</button><button type="button" data-fb="down" aria-label="Not helpful">👎</button><button type="button" data-copy aria-label="Copy">📋</button><span class="hd-ai">${esc(L('AI answer', 'Tubag sa AI'))}</span></div>`;
       w.querySelectorAll('.hd-nx').forEach(bt => bt.onclick = () => { w.querySelectorAll('.hd-nx').forEach(x => { x.disabled = true; }); ask(bt.dataset.q); });
+      w.querySelector('[data-copy]')?.addEventListener('click', e => { try { navigator.clipboard.writeText(d.text).then(() => { e.target.textContent = '✓'; }, () => {}); } catch { /* clipboard unavailable */ } });
       w.querySelectorAll('[data-fb]').forEach(bt => bt.onclick = () => { sendFeedback(t, d.text, bt.dataset.fb === 'up'); w.querySelector('.hd-fb').innerHTML = `<span class="hd-ai">${esc(L('Thanks for the feedback!', 'Salamat sa feedback!'))}</span>`; });
       HIST.push({ r: 'm', t }, { r: 'b', t: d.text });
       log.scrollTop = log.scrollHeight;
@@ -272,9 +293,14 @@ export function mountHelpDesk() {
     panel.innerHTML = `<div class="hd-h"><span>⚓ Timon · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-new" aria-label="New chat" title="New chat">↺</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
       <div class="hd-q" id="hd-quota" hidden></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
-      <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
+      <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}">${SR ? `<button class="hd-mic" type="button" id="hd-mic" aria-label="Speak">🎤</button>` : ''}<button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
       <p class="hd-note">${esc(L('Answers come from the SAILS guide, sometimes with AI. I never see your private records. Do not type your PIN.', 'Ang mga tubag gikan sa SAILS guide, usahay uban ang AI. Dili ko makakita sa imong pribado nga rekord. Ayaw i-type ang imong PIN.'))}</p>`;
     document.body.appendChild(panel); log = panel.querySelector('#hd-log'); if (kept) { log.replaceChildren(...kept); log.scrollTop = log.scrollHeight; kept = null; wireAll(); } else welcome(); showQuota(); loadQuota().then(showQuota);
+    panel.querySelector('#hd-mic')?.addEventListener('click', e => {
+      const r = new SR(); r.lang = getLang() === 'ceb' ? 'fil-PH' : 'en-PH'; r.interimResults = false; const b = e.currentTarget; b.classList.add('on');
+      r.onresult = ev => { const v = ev.results[0][0].transcript; panel?.querySelector('#hd-q') && (panel.querySelector('#hd-q').value = ''); ask(v); };
+      r.onend = r.onerror = () => b.classList.remove('on'); try { r.start(); } catch { b.classList.remove('on'); }
+    });
     panel.querySelector('#hd-new').onclick = () => { HIST.length = 0; kept = null; welcome(); };
     panel.querySelector('#hd-close').onclick = close;
     panel.querySelector('#hd-lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); close(); open(); };
