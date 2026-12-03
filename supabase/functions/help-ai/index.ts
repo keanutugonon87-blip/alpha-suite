@@ -109,6 +109,7 @@ Deno.serve(async (req: Request) => {
   const langName = lang === 'ceb' ? 'Bisaya (Cebuano)' : 'English';
   const audience = aud === 'officer' ? 'a SAILS officer' : 'a student or visitor';
   const role = String(b?.role ?? '').replace(/[^a-z_]/g, '').slice(0, 24);
+  const screen = String(b?.screen ?? '').replace(/[^\p{L}\p{N} ()\/,.&'’-]/gu, '').slice(0, 60);
   const ctx = (Array.isArray(b?.ctx) ? b.ctx : []).slice(0, 40).map((x: unknown) => String(x).slice(0, 1100)).join('\n---\n').slice(0, 30000);
   const hist = (Array.isArray(b?.hist) ? b.hist : []).slice(-4).map((m: any) => ({
     role: m?.r === 'm' ? 'user' : 'model',
@@ -123,7 +124,7 @@ Deno.serve(async (req: Request) => {
   const facts = await liveFacts();
   const today = new Date().toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
-  const system = `You are Skipper, the friendly helper inside SAILS ’28, the organization system of Batch 28 at PIT-COMED (a maritime school in the Philippines). You are talking with ${audience}${role ? ` (role: ${role})` : ''}. Today is ${today} (Philippines).
+  const system = `You are Skipper, the friendly helper inside SAILS ’28, the organization system of Batch 28 at PIT-COMED (a maritime school in the Philippines). You are talking with ${audience}${role ? ` (role: ${role})` : ''}${screen ? `, who is looking at the "${screen}" screen right now (use this for questions like "what is this page?" or "what do I do here?")` : ''}. Today is ${today} (Philippines).
 How to answer:
 - Answer the question straight away in the first sentence. Be warm, natural and brief, like a helpful classmate: 2 to 5 short sentences, or a short numbered list for steps. At most one emoji. Plain text, no markdown symbols.
 - Use ONLY the GUIDE and LIVE FACTS below for facts about SAILS. You may rephrase, combine and explain them. If the question is about how something works, explain it yourself from the guide.

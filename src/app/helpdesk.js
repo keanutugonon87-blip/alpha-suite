@@ -168,8 +168,10 @@ async function callAI(body) {
   const d = await r.json().catch(() => ({}));
   return { r, d };
 }
+const SCREEN = { home: 'Today (what is waiting for me)', directives: 'Directives', report: 'Report up (weekly report to the VP Internal)', classup: 'Class Mayors (reports and requests)', office: 'Desk / Meetings', treasury: 'Treasury', balances: 'Balances', desk: 'Collect', money: 'Money', class: 'Class', tools: 'More tools', records: 'Records', vp: 'VP Desk', procurement: 'Initiatives', access: 'Student access', students: 'Students', watch: 'Watch', attendance: 'Attendance', archives: 'Archives', helplog: 'Help Desk log', accounts: 'Accounts', system: 'System' };
+const screen = () => { const m = location.hash.match(/^#\/staff\/?([a-z-]*)/); return m ? (SCREEN[m[1] || 'home'] || m[1] || 'Today') : /^#\/welcome/.test(location.hash) ? 'Welcome page' : 'Public page'; };
 async function askAI(text, audience, role) {
-  const { r, d } = await callAI({ q: text, audience, role, lang: getLang(), ctx: context(audience), hist: HIST.slice(-4) });
+  const { r, d } = await callAI({ q: text, audience, role, screen: screen(), lang: getLang(), ctx: context(audience), hist: HIST.slice(-4) });
   if (typeof d.left === 'number') QUOTA = { left: d.left, limit: d.limit };
   if (r.status === 429 && (d.error === 'daily' || d.error === 'full')) { const e = new Error(d.error); e.quota = d.error; throw e; }
   if (!r.ok || !d.text) throw new Error(d.error || 'fail');
@@ -187,13 +189,19 @@ const me = () => { const h = window.__sailsHelp; return h ? { audience: 'officer
 const L = (en, ceb) => getLang() === 'ceb' ? ceb : en;
 const SUGGEST = { student: ['access', 'waiting', 'pin', 'lostcard', 'fund', 'record', 'status', 'alerts'], officer: ['o-waiting', 'o-alerts', 'o-access', 'o-cards', 'o-archives', 'o-fundreq', 'o-chain', 'o-roles'] };
 
+const ROLE_SUGGEST = {
+  vp_internal: ['o-waiting', 'o-class-mayors', 'o-alerts', 'o-access', 'o-money-where', 'o-chain'],
+  mayor: ['o-waiting', 'o-report-up', 'o-alerts', 'o-money-where', 'o-roles', 'o-chain'],
+  sails_president: ['o-waiting', 'o-alerts', 'o-access', 'o-roles', 'o-chain', 'o-fundreq'],
+};
+
 export function mountHelpDesk() {
   if (document.getElementById('hd-fab')) return;
   const fab = document.createElement('button');
   fab.id = 'hd-fab'; fab.type = 'button'; fab.className = 'hd-fab'; fab.setAttribute('aria-label', 'Help Desk');
   fab.innerHTML = '<span aria-hidden="true">?</span><b>Help</b>';
   document.body.appendChild(fab);
-  let panel = null, log = null;
+  let panel = null, log = null, kept = null;   // kept: the chat survives closing the panel
 
   const ans = (e, go) => {
     const idx = getLang() === 'ceb' ? 1 : 0;
@@ -203,7 +211,8 @@ export function mountHelpDesk() {
   function say(html, who) { const d = document.createElement('div'); d.className = 'hd-m ' + who; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function chips() {
     const { audience } = me(), idx = getLang() === 'ceb' ? 1 : 0;
-    return SUGGEST[audience].map(id => KB.find(e => e.id === id)).filter(Boolean).map(e => `<button type="button" class="hd-chip" data-id="${e.id}">${esc(e.q[idx])}</button>`).join('');
+    const ids = audience === 'officer' ? (ROLE_SUGGEST[me().role] || SUGGEST.officer) : SUGGEST[audience];
+    return ids.map(id => KB.find(e => e.id === id)).filter(Boolean).map(e => `<button type="button" class="hd-chip" data-id="${e.id}">${esc(e.q[idx])}</button>`).join('');
   }
   function welcome() {
     log.innerHTML = '';
@@ -218,6 +227,7 @@ export function mountHelpDesk() {
       ? L(`AI questions left today: ${QUOTA.left} of ${QUOTA.limit}`, `Mga pangutana sa AI nga nahabilin karon: ${QUOTA.left} sa ${QUOTA.limit}`)
       : L(`You used all ${QUOTA.limit} AI questions for today. They reset at midnight. The built-in guide still works.`, `Naubos na ang ${QUOTA.limit} ka pangutana sa AI karon. Mo-reset sa tungang gabii. Mugana pa ang built-in nga guide.`);
   }
+  function wireAll() { wire(log); }
   function wire(scope) { scope.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const e = KB.find(x => x.id === b.dataset.id); const idx = getLang() === 'ceb' ? 1 : 0; say(esc(e.q[idx]), 'me'); say(ans(e), 'bot'); }); }
   const fallback = () => say(`${esc(L('I could not find an answer to that. Try other words, or pick a topic:', 'Wala koy nakitang tubag. Sulayi ang lain nga pulong, o pili og topic:'))}<div class="hd-chips">${chips()}</div><p class="hd-s"><a href="${FB}" target="_blank" rel="noopener noreferrer">${esc(L('Message the SAILS page on Facebook', 'Mag-message sa SAILS page sa Facebook'))}</a></p>`, 'bot');
   async function ask(text) {
@@ -229,8 +239,11 @@ export function mountHelpDesk() {
       if (QUOTA && QUOTA.left <= 0) { const e = new Error('daily'); e.quota = 'daily'; throw e; }
       const d = await askAI(t, audience, role);
       showQuota();
+      const top = audience === 'officer' ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
+      const openBtn = top ? `<a class="btn ghost sm hd-open" href="#/staff/${top.e.go}">${esc(L('Open it', 'Ablihi'))} →</a>` : '';
       const nx = (d.next || []).map(x => `<button type="button" class="hd-chip hd-nx" data-q="${esc(x)}">${esc(x)}</button>`).join('');
       w.innerHTML = `${esc(d.text).replace(/\n/g, '<br>')}
+        ${openBtn}
         ${d.unsure ? `<p class="hd-s">${esc(L('I have noted this question so the officers can add a proper answer.', 'Gi-tala nako kini nga pangutana aron makadugang ang mga officer og husto nga tubag.'))}</p>` : ''}
         ${nx ? `<div class="hd-chips">${nx}</div>` : ''}
         <div class="hd-fb"><button type="button" data-fb="up" aria-label="Helpful">👍</button><button type="button" data-fb="down" aria-label="Not helpful">👎</button><span class="hd-ai">${esc(L('AI answer', 'Tubag sa AI'))}</span></div>`;
@@ -256,18 +269,19 @@ export function mountHelpDesk() {
   function open() {
     if (panel) return close();
     panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
-    panel.innerHTML = `<div class="hd-h"><span>⚓ Skipper · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
+    panel.innerHTML = `<div class="hd-h"><span>⚓ Skipper · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-new" aria-label="New chat" title="New chat">↺</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
       <div class="hd-q" id="hd-quota" hidden></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
       <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
       <p class="hd-note">${esc(L('Answers come from the SAILS guide, sometimes with AI. I never see your private records. Do not type your PIN.', 'Ang mga tubag gikan sa SAILS guide, usahay uban ang AI. Dili ko makakita sa imong pribado nga rekord. Ayaw i-type ang imong PIN.'))}</p>`;
-    document.body.appendChild(panel); log = panel.querySelector('#hd-log'); welcome(); showQuota(); loadQuota().then(showQuota);
+    document.body.appendChild(panel); log = panel.querySelector('#hd-log'); if (kept) { log.replaceChildren(...kept); log.scrollTop = log.scrollHeight; kept = null; wireAll(); } else welcome(); showQuota(); loadQuota().then(showQuota);
+    panel.querySelector('#hd-new').onclick = () => { HIST.length = 0; kept = null; welcome(); };
     panel.querySelector('#hd-close').onclick = close;
     panel.querySelector('#hd-lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); close(); open(); };
     panel.querySelector('#hd-f').onsubmit = e => { e.preventDefault(); const i = panel.querySelector('#hd-q'); const v = i.value; i.value = ''; ask(v); };
     fab.setAttribute('aria-expanded', 'true'); setTimeout(() => panel?.querySelector('#hd-q')?.focus(), 50);
   }
-  function close() { panel?.remove(); panel = null; log = null; fab.removeAttribute('aria-expanded'); }
+  function close() { if (log && log.children.length > 1) kept = [...log.childNodes]; panel?.remove(); panel = null; log = null; fab.removeAttribute('aria-expanded'); }
   fab.onclick = open;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel) close(); });
   window.addEventListener('hashchange', () => { if (panel) close(); });

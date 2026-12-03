@@ -531,3 +531,4 @@ html[data-theme=dark] .hd-q.low{background:#3a2a10;color:#ffd9a0}
 .todo-row{min-height:56px;padding:14px 12px!important}
 .tabs i.tb{pointer-events:none}
 @media(max-width:899px){.tabs button{min-height:54px}}
+.hd-open{display:inline-flex;margin-top:8px}
