@@ -204,7 +204,18 @@ const ROLE_SUGGEST = {
   sails_president: ['o-waiting', 'o-alerts', 'o-access', 'o-roles', 'o-chain', 'o-fundreq'],
 };
 
-const WHEEL = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3v6M16 23v6M3 16h6M23 16h6M6.8 6.8l4.2 4.2M21 21l4.2 4.2M25.2 6.8L21 11M11 21l-4.2 4.2"/></g></svg>';
+/* Timon: a little brass ship's wheel with a face. The mood changes the face; "think" also spins the wheel. */
+const FACES = {
+  happy: '<g fill="#0c1f5c"><ellipse cx="86" cy="92" rx="4.5" ry="6.5"/><ellipse cx="114" cy="92" rx="4.5" ry="6.5"/></g><circle cx="87.5" cy="89.5" r="1.8" fill="#fff"/><circle cx="115.5" cy="89.5" r="1.8" fill="#fff"/><path d="M86 108 Q100 122 114 108" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  think: '<g fill="#0c1f5c"><ellipse cx="88" cy="90" rx="4.5" ry="6.5"/><ellipse cx="116" cy="90" rx="4.5" ry="6.5"/></g><circle cx="89.5" cy="86.5" r="1.8" fill="#fff"/><circle cx="117.5" cy="86.5" r="1.8" fill="#fff"/><path d="M92 112 H108" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  unsure: '<g fill="#0c1f5c"><ellipse cx="86" cy="94" rx="4.5" ry="6.5"/><ellipse cx="114" cy="94" rx="4.5" ry="6.5"/></g><path d="M76 82 L92 86 M124 82 L108 86" stroke="#0c1f5c" stroke-width="3.5" stroke-linecap="round"/><path d="M88 116 Q100 106 112 116" fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"/>',
+  cheer: '<g fill="none" stroke="#0c1f5c" stroke-width="4" stroke-linecap="round"><path d="M78 94 Q86 82 94 94"/><path d="M106 94 Q114 82 122 94"/></g><path d="M82 106 Q100 130 118 106Z" fill="#0c1f5c"/>',
+  listen: '<g fill="#0c1f5c"><ellipse cx="86" cy="92" rx="6" ry="8"/><ellipse cx="114" cy="92" rx="6" ry="8"/></g><circle cx="88" cy="89" r="2.4" fill="#fff"/><circle cx="116" cy="89" r="2.4" fill="#fff"/><ellipse cx="100" cy="114" rx="5" ry="4" fill="#0c1f5c"/>',
+};
+function wheel(mood = 'happy') {
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><g class="wh-spin"><g stroke="#c9902b" stroke-width="9" stroke-linecap="round"><path d="M100 100V14M100 100v86M100 100H14M100 100h86M100 100L39 39M100 100l61 61M100 100l61-61M100 100l-61 61"/></g><g fill="#e0b04a" stroke="#6b470a" stroke-width="3"><circle cx="100" cy="14" r="9"/><circle cx="100" cy="186" r="9"/><circle cx="14" cy="100" r="9"/><circle cx="186" cy="100" r="9"/><circle cx="39" cy="39" r="9"/><circle cx="161" cy="161" r="9"/><circle cx="161" cy="39" r="9"/><circle cx="39" cy="161" r="9"/></g><circle cx="100" cy="100" r="62" fill="none" stroke="#e0b04a" stroke-width="13"/></g><circle cx="100" cy="100" r="44" fill="#f7e2a8" stroke="#6b470a" stroke-width="4"/><circle cx="72" cy="112" r="6" fill="#ff9a8e" opacity=".7"/><circle cx="128" cy="112" r="6" fill="#ff9a8e" opacity=".7"/>${FACES[mood] || FACES.happy}</svg>`;
+}
+const WHEEL = wheel('happy');
 /* Bot text: keep line breaks, turn "1. step" lines into a real numbered list. */
 function rich(text) {
   const out = []; let list = null;
@@ -224,7 +235,12 @@ export function mountHelpDesk() {
   fab.id = 'hd-fab'; fab.type = 'button'; fab.className = 'hd-fab'; fab.setAttribute('aria-label', 'Help Desk');
   fab.innerHTML = `<span aria-hidden="true">${WHEEL}</span><b>${esc(L('Ask Timon', 'Pangutana kay Timon'))}</b>`;
   document.body.appendChild(fab);
-  let panel = null, log = null, kept = null;   // kept: the chat survives closing the panel
+  let panel = null, log = null, kept = null, moodT = 0;
+  function mood(m, back = 0) {
+    clearTimeout(moodT);
+    const av = panel?.querySelector('.hd-av'); if (av) { av.innerHTML = wheel(m); av.classList.toggle('think', m === 'think'); }
+    if (back) moodT = setTimeout(() => mood('happy'), back);
+  }   // kept: the chat survives closing the panel
 
   const ans = (e, go) => {
     const idx = getLang() === 'ceb' ? 1 : 0;
@@ -265,11 +281,13 @@ export function mountHelpDesk() {
         return;
       } catch { /* fall through to the normal answer */ }
     }
+    mood('think');
     const w = say('<span class="hd-dots" aria-label="Typing"><i></i><i></i><i></i></span>', 'bot');
     try {
       if (QUOTA && QUOTA.left <= 0) { const e = new Error('daily'); e.quota = 'daily'; throw e; }
       const d = await askAI(t, audience, role);
       showQuota();
+      mood(d.unsure ? 'unsure' : 'happy', d.unsure ? 4000 : 0);
       let goId = null;
       if (audience === 'officer') { const gm = d.text.match(/^\s*GO:\s*([a-z-]+)\s*$/im); if (gm) { d.text = d.text.replace(gm[0], '').replace(/\n{3,}/g, '\n\n').trim(); if (navList().some(x => x[0] === gm[1])) goId = gm[1]; } }
       const top = audience === 'officer' && !goId ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
@@ -283,11 +301,12 @@ export function mountHelpDesk() {
         <div class="hd-fb"><button type="button" data-fb="up" aria-label="Helpful">👍</button><button type="button" data-fb="down" aria-label="Not helpful">👎</button><button type="button" data-copy aria-label="Copy">📋</button><span class="hd-ai">${esc(L('AI answer', 'Tubag sa AI'))}</span></div>`;
       w.querySelectorAll('.hd-nx').forEach(bt => bt.onclick = () => { w.querySelectorAll('.hd-nx').forEach(x => { x.disabled = true; }); ask(bt.dataset.q); });
       w.querySelector('[data-copy]')?.addEventListener('click', e => { try { navigator.clipboard.writeText(d.text).then(() => { e.target.textContent = '✓'; }, () => {}); } catch { /* clipboard unavailable */ } });
-      w.querySelectorAll('[data-fb]').forEach(bt => bt.onclick = () => { sendFeedback(t, d.text, bt.dataset.fb === 'up'); w.querySelector('.hd-fb').innerHTML = `<span class="hd-ai">${esc(L('Thanks for the feedback!', 'Salamat sa feedback!'))}</span>`; });
+      w.querySelectorAll('[data-fb]').forEach(bt => bt.onclick = () => { sendFeedback(t, d.text, bt.dataset.fb === 'up'); if (bt.dataset.fb === 'up') mood('cheer', 2600); w.querySelector('.hd-fb').innerHTML = `<span class="hd-ai">${esc(L('Thanks for the feedback!', 'Salamat sa feedback!'))}</span>`; });
       HIST.push({ r: 'm', t }, { r: 'b', t: d.text });
       log.scrollTop = log.scrollHeight;
       return;
     } catch (e) {
+      mood('unsure', 4000);
       if (e.quota === 'daily') QUOTA = { left: 0, limit: QUOTA?.limit ?? 15 };
       if (e.quota === 'full') QUOTA = QUOTA || null;
       showQuota();
@@ -311,9 +330,9 @@ export function mountHelpDesk() {
       <p class="hd-note">${esc(L('Answers come from the SAILS guide, sometimes with AI. I never see your private records. Do not type your PIN.', 'Ang mga tubag gikan sa SAILS guide, usahay uban ang AI. Dili ko makakita sa imong pribado nga rekord. Ayaw i-type ang imong PIN.'))}</p>`;
     document.body.appendChild(panel); log = panel.querySelector('#hd-log'); if (kept) { log.replaceChildren(...kept); log.scrollTop = log.scrollHeight; kept = null; wireAll(); } else welcome(); showQuota(); loadQuota().then(showQuota);
     panel.querySelector('#hd-mic')?.addEventListener('click', e => {
-      const r = new SR(); r.lang = getLang() === 'ceb' ? 'fil-PH' : 'en-PH'; r.interimResults = false; const b = e.currentTarget; b.classList.add('on');
+      const r = new SR(); r.lang = getLang() === 'ceb' ? 'fil-PH' : 'en-PH'; r.interimResults = false; const b = e.currentTarget; b.classList.add('on'); mood('listen');
       r.onresult = ev => { const v = ev.results[0][0].transcript; panel?.querySelector('#hd-q') && (panel.querySelector('#hd-q').value = ''); ask(v); };
-      r.onend = r.onerror = () => b.classList.remove('on'); try { r.start(); } catch { b.classList.remove('on'); }
+      r.onend = r.onerror = () => { b.classList.remove('on'); mood('happy'); }; try { r.start(); } catch { b.classList.remove('on'); }
     });
     panel.querySelector('#hd-new').onclick = () => { HIST.length = 0; kept = null; welcome(); };
     panel.querySelector('#hd-close').onclick = close;
