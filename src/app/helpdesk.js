@@ -216,7 +216,7 @@ export function mountHelpDesk() {
   }
   function welcome() {
     log.innerHTML = '';
-    say(`<b>${esc(L('Hi, I am Skipper! ⚓', 'Hi, ako si Skipper! ⚓'))}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
+    say(`<b>${esc(L('Hi, I am Timon! ⚓', 'Hi, ako si Timon! ⚓'))}</b><br>${esc(L('Ask me anything about SAILS ’28 and I will answer right here. English, Bisaya or Tagalog is fine.', 'Pangutana ko bahin sa SAILS ’28 ug motubag ko dinhi mismo. Pwede ang English, Bisaya o Tagalog.'))}<div class="hd-chips">${chips()}</div>`, 'bot');
     wire(log);
   }
   function showQuota() {
@@ -269,7 +269,7 @@ export function mountHelpDesk() {
   function open() {
     if (panel) return close();
     panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
-    panel.innerHTML = `<div class="hd-h"><span>⚓ Skipper · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-new" aria-label="New chat" title="New chat">↺</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
+    panel.innerHTML = `<div class="hd-h"><span>⚓ Timon · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-new" aria-label="New chat" title="New chat">↺</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
       <div class="hd-q" id="hd-quota" hidden></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
       <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}"><button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
