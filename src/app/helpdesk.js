@@ -204,11 +204,25 @@ const ROLE_SUGGEST = {
   sails_president: ['o-waiting', 'o-alerts', 'o-access', 'o-roles', 'o-chain', 'o-fundreq'],
 };
 
+const WHEEL = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="16" r="3" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3v6M16 23v6M3 16h6M23 16h6M6.8 6.8l4.2 4.2M21 21l4.2 4.2M25.2 6.8L21 11M11 21l-4.2 4.2"/></g></svg>';
+/* Bot text: keep line breaks, turn "1. step" lines into a real numbered list. */
+function rich(text) {
+  const out = []; let list = null;
+  for (const line of String(text).split('\n')) {
+    const m = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (m) { (list = list || []).push(m[1]); continue; }
+    if (list) { out.push(`<ol class="hd-ol">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`); list = null; }
+    if (line.trim()) out.push(`<p>${esc(line)}</p>`);
+  }
+  if (list) out.push(`<ol class="hd-ol">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`);
+  return out.join('');
+}
+
 export function mountHelpDesk() {
   if (document.getElementById('hd-fab')) return;
   const fab = document.createElement('button');
   fab.id = 'hd-fab'; fab.type = 'button'; fab.className = 'hd-fab'; fab.setAttribute('aria-label', 'Help Desk');
-  fab.innerHTML = '<span aria-hidden="true">?</span><b>Help</b>';
+  fab.innerHTML = `<span aria-hidden="true">${WHEEL}</span><b>${esc(L('Ask Timon', 'Pangutana kay Timon'))}</b>`;
   document.body.appendChild(fab);
   let panel = null, log = null, kept = null;   // kept: the chat survives closing the panel
 
@@ -221,7 +235,7 @@ export function mountHelpDesk() {
   function chips() {
     const { audience } = me(), idx = getLang() === 'ceb' ? 1 : 0;
     const ids = audience === 'officer' ? (ROLE_SUGGEST[me().role] || SUGGEST.officer) : SUGGEST[audience];
-    return ids.map(id => KB.find(e => e.id === id)).filter(Boolean).map(e => `<button type="button" class="hd-chip" data-id="${e.id}">${esc(e.q[idx])}</button>`).join('');
+    return ids.slice(0, 6).map(id => KB.find(e => e.id === id)).filter(Boolean).map(e => `<button type="button" class="hd-chip" data-id="${e.id}">${esc(e.q[idx])}</button>`).join('');
   }
   function welcome() {
     log.innerHTML = '';
@@ -262,7 +276,7 @@ export function mountHelpDesk() {
       const goLabel = goId ? (navList().find(x => x[0] === goId) || [])[1] : '';
       const openBtn = goId ? `<a class="btn ghost sm hd-open" href="#/staff/${goId}">${esc(L('Open ', 'Ablihi ') + goLabel)} →</a>` : top ? `<a class="btn ghost sm hd-open" href="#/staff/${top.e.go}">${esc(L('Open it', 'Ablihi'))} →</a>` : '';
       const nx = (d.next || []).map(x => `<button type="button" class="hd-chip hd-nx" data-q="${esc(x)}">${esc(x)}</button>`).join('');
-      w.innerHTML = `${esc(d.text).replace(/\n/g, '<br>')}
+      w.innerHTML = `${rich(d.text)}
         ${openBtn}
         ${d.unsure ? `<p class="hd-s">${esc(L('I have noted this question so the officers can add a proper answer.', 'Gi-tala nako kini nga pangutana aron makadugang ang mga officer og husto nga tubag.'))}</p>` : ''}
         ${nx ? `<div class="hd-chips">${nx}</div>` : ''}
@@ -290,7 +304,7 @@ export function mountHelpDesk() {
   function open() {
     if (panel) return close();
     panel = document.createElement('div'); panel.className = 'hd-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'SAILS Help Desk');
-    panel.innerHTML = `<div class="hd-h"><span>⚓ Timon · SAILS Help</span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-new" aria-label="New chat" title="New chat">↺</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
+    panel.innerHTML = `<div class="hd-grab" aria-hidden="true"></div><div class="hd-h"><span class="hd-who"><span class="hd-av">${WHEEL}</span><span><b>Timon</b><small><i class="hd-on"></i>${esc(L('SAILS ’28 helper · online', 'Katabang sa SAILS ’28 · online'))}</small></span></span><span><button type="button" class="hd-x" id="hd-lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button type="button" class="hd-x" id="hd-new" aria-label="New chat" title="New chat">↺</button><button type="button" class="hd-x" id="hd-close" aria-label="Close">✕</button></span></div>
       <div class="hd-q" id="hd-quota" hidden></div>
       <div class="hd-log" id="hd-log" aria-live="polite"></div>
       <form class="hd-f" id="hd-f"><input id="hd-q" autocomplete="off" maxlength="200" placeholder="${esc(L('Ask anything about SAILS…', 'Pangutana bahin sa SAILS…'))}">${SR ? `<button class="hd-mic" type="button" id="hd-mic" aria-label="Speak">🎤</button>` : ''}<button class="btn gold" type="submit">${esc(L('Ask', 'Ipangutana'))}</button></form>
