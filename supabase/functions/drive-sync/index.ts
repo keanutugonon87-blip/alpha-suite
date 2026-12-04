@@ -6,6 +6,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 //   POST {action:'connect'}  SAILS President -> {url} to open Google's sign-in page
 //   GET  ?code=&state=       Google     -> stores the login, makes the "SAILS 28 Documents" folder, sends the President back to the app
 //   POST {action:'record', id}  Secretary/Mayor/President or the database trigger -> makes or refreshes the Google Doc of one Secretary record (never confidential ones)
+//   POST {action:'pull', id?}   reads the Secretary's typing in the Google Doc back into the record while it is a draft (the database runs it every 2 minutes)
+//   POST {action:'editors', emails}  Google accounts that may edit the Docs;  {action:'status'}
 //   POST {action:'sync'}     SAILS President, SAILS Secretary, or the nightly job (x-hook-secret) -> copies what is missing
 //   POST {action:'unlink'}   SAILS President -> forgets the login (Drive copies stay where they are). The Class Mayor has no part in it.
 const APP = 'https://keanutugonon87-blip.github.io/alpha-suite/';
@@ -72,10 +74,18 @@ const KINDS: Record<string, { folder: string; label: string }> = {
   letter_in: { folder: 'Letters', label: 'Letter received' }, letter_out: { folder: 'Letters', label: 'Letter sent' },
 };
 const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const para = (t: string) => t.split(/\r?\n/).map((l) => l.trim() ? `<p>${esc(l)}</p>` : '').join('');
+const para = (t: string) => t.split(/\r?\n/).map((l) => l.trim() ? `<p>${esc(l)}</p>` : '<p>&nbsp;</p>').join('');
+const EDITABLE = ['draft', 'returned'];
+const STAT: Record<string, string> = { draft: 'Draft', reviewed: 'With the approver', returned: 'Returned for changes', approved: 'Approved', classified: 'Approved', published: 'Posted to members' };
+const TEMPLATE: Record<string, string> = {
+  resolution: 'WHEREAS, \n\nWHEREAS, \n\nNOW, THEREFORE, BE IT RESOLVED, as it is hereby resolved, that \n\nRESOLVED FURTHER, that \n\nUnanimously approved on ______ at PIT-COMED.',
+  minutes: 'Present:\n\nAbsent:\n\nCall to order:\n\nAgenda:\n\nDiscussion:\n\nAnnouncements:\n\nAdjournment:\n\nPrepared by:',
+  letter_out: 'Dear Sir/Madam,\n\n\n\nRespectfully yours,\n',
+  letter_in: 'Summary of the letter received:\n\nAction needed:',
+};
 async function clearRecordDocs() {
   await delSecrets('drive_rec_root', 'drive_rec_Minutes', 'drive_rec_Resolutions', 'drive_rec_Letters');
-  await db.from('v2_office_records').update({ gdoc_id: null, gdoc_hash: null, gdoc_synced_at: null, gdoc_error: null }).not('gdoc_id', 'is', null);
+  await db.from('v2_office_records').update({ gdoc_id: null, gdoc_hash: null, gdoc_flow: null, gdoc_modified: null, gdoc_synced_at: null, gdoc_error: null }).not('gdoc_id', 'is', null);
 }
 async function folderOk(tok: string, id: string) {
   try { const f = await g(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,trashed`, tok); return !f.trashed; }
@@ -88,45 +98,88 @@ async function recFolder(tok: string, root: string, name: string): Promise<strin
   if (!sub || !(await folderOk(tok, sub))) { sub = await makeFolder(tok, name, top); await setSecret('drive_rec_' + name, sub); }
   return sub;
 }
-function itemsHtml(items: unknown): string {
-  if (!Array.isArray(items) || !items.length) return '';
-  const li = items.map((x: any) => typeof x === 'string' ? x : (x && typeof x === 'object' ? Object.values(x).filter((v) => typeof v === 'string' || typeof v === 'number').join(' - ') : String(x))).filter(Boolean);
-  return li.length ? `<h2>Items</h2><ul>${li.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+const getEditors = async (): Promise<string[]> => { const { data } = await db.from('v2_settings').select('value').eq('key', 'gdoc_editors').maybeSingle(); return String(data?.value || '').split(',').map((x) => x.trim()).filter(Boolean); };
+async function shareDoc(tok: string, docId: string, emails: string[]) {
+  const bad: string[] = [];
+  for (const e of emails) {
+    try { await g(`https://www.googleapis.com/drive/v3/files/${docId}/permissions?sendNotificationEmail=false&fields=id`, tok, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: e }) }); }
+    catch { bad.push(e); }
+  }
+  return bad;
 }
 function recordHtml(r: any): string {
-  const k = KINDS[r.kind]; const meta = [['Reference', r.ref_no], ['Date', r.on_date], ['Status', r.flow || r.status], [r.kind === 'letter_in' ? 'From' : r.kind === 'letter_out' ? 'To' : 'Party', r.party],
-    ['Prepared by', r.created_by_name], ['Reviewed by', r.reviewed_by_name], ['Approved by', r.approved_by_name]].filter(([, v]) => v);
-  return `<html><body><p>SAILS '28 - PIT-COMED, Batch 28</p><h1>${esc(r.title || k.label)}</h1><p><b>${esc(k.label)}</b></p>` +
-    `<table>${meta.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</table>` +
-    para(String(r.body || '')) + itemsHtml(r.items) + (r.flow_note ? `<p><i>Note: ${esc(r.flow_note)}</i></p>` : '') +
-    `<p><i>Copied automatically from the SAILS '28 app. Edit the record in the app; changes made here may be overwritten.</i></p></body></html>`;
+  const k = KINDS[r.kind]; const edit = EDITABLE.includes(r.flow || 'draft');
+  const meta = `Ref: ${r.ref_no || '-'} · ${[k.label, r.on_date, r.party, STAT[r.flow || 'draft']].filter(Boolean).join(' · ')}`;
+  const body = String(r.body || '').trim() ? String(r.body) : (TEMPLATE[r.kind] || '');
+  const sign = edit ? '' : `<p>&nbsp;</p><p><i>${esc([r.created_by_name && 'Prepared by ' + r.created_by_name, r.reviewed_by_name && 'Sent by ' + r.reviewed_by_name, r.approved_by_name && 'Approved by ' + r.approved_by_name].filter(Boolean).join(' · '))}</i></p>`;
+  return `<html><body><h1>${esc(r.title || k.label)}</h1><p><i>${esc(meta)}</i></p>${para(body)}${sign}</body></html>`;
+}
+function parseDoc(txt: string, fallbackTitle: string) {
+  const lines = txt.replace(/^﻿/, '').replace(/ /g, ' ').split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
+  let i = 0; while (i < lines.length && !lines[i].trim()) i++;
+  const title = (lines[i] || '').trim().slice(0, 120) || fallbackTitle; i++;
+  while (i < lines.length && !lines[i].trim()) i++;
+  if (/^Ref:/.test(lines[i] || '')) i++;
+  const body = lines.slice(i).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 30000);
+  return { title, body };
 }
 async function hashOf(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 24); }
-async function syncRecord(tok: string, root: string, id: string, force = false) {
+async function syncRecord(tok: string, root: string, id: string, forceAsked = false) {
   const { data: r } = await db.from('v2_office_records').select('*').eq('id', id).maybeSingle();
   if (!r || !KINDS[r.kind]) return { skipped: 'not a Secretary record' };
   if (r.confidential) return { skipped: 'confidential records are never copied' };
+  const flow = r.flow || 'draft', edit = EDITABLE.includes(flow); const force = forceAsked && !(r.gdoc_id && edit);   // never overwrite a Doc that is still being typed in
+  // While the record is a draft the Google Doc is where the text is written, so the app never overwrites it
+  if (r.gdoc_id && edit && EDITABLE.includes(r.gdoc_flow || '') && !force) return { id: r.gdoc_id, unchanged: true };
   const html = recordHtml(r); const name = `${r.ref_no ? r.ref_no + ' - ' : ''}${r.title || KINDS[r.kind].label}`.slice(0, 180);
-  const h = await hashOf(name + '|' + html);
+  const h = await hashOf(name + '|' + html + '|' + flow);
   if (r.gdoc_id && r.gdoc_hash === h && !force) return { id: r.gdoc_id, unchanged: true };
+  if (!r.gdoc_id) {   // claim the right to create, so the database trigger and the app never make two Docs
+    const { data: got } = await db.from('v2_office_records').update({ gdoc_hash: 'creating' }).eq('id', id).is('gdoc_id', null).is('gdoc_hash', null).select('id');
+    if (!got?.length) { for (let n = 0; n < 12; n++) { await new Promise((z) => setTimeout(z, 1000)); const { data: x } = await db.from('v2_office_records').select('gdoc_id').eq('id', id).maybeSingle(); if (x?.gdoc_id) return { id: x.gdoc_id, unchanged: true }; } return { skipped: 'the document is still being made, try again' }; }
+  }
   try {
     const b = 'b' + crypto.randomUUID();
     const mp = (meta: object) => new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${html}\r\n--${b}--`]);
-    const hd = { 'Content-Type': `multipart/related; boundary=${b}` }; let did: string | null = r.gdoc_id;
+    const hd = { 'Content-Type': `multipart/related; boundary=${b}` }; let did: string | null = r.gdoc_id; let mod = ''; let shared: string[] = [];
     if (did) {
-      try { await g(`https://www.googleapis.com/upload/drive/v3/files/${did}?uploadType=multipart&fields=id`, tok, { method: 'PATCH', headers: hd, body: mp({ name }) }); }
+      try { mod = (await g(`https://www.googleapis.com/upload/drive/v3/files/${did}?uploadType=multipart&fields=id,modifiedTime`, tok, { method: 'PATCH', headers: hd, body: mp({ name }) })).modifiedTime; }
       catch (e) { if (e instanceof DriveError && e.status === 404) did = null; else throw e; }
     }
     if (!did) {
       const parent = await recFolder(tok, root, KINDS[r.kind].folder);
-      did = (await g('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', tok, { method: 'POST', headers: hd, body: mp({ name, mimeType: 'application/vnd.google-apps.document', parents: [parent] }) })).id;
+      const up = await g('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', tok, { method: 'POST', headers: hd, body: mp({ name, mimeType: 'application/vnd.google-apps.document', parents: [parent] }) });
+      did = up.id; mod = up.modifiedTime; shared = await shareDoc(tok, did!, await getEditors());
     }
-    await db.from('v2_office_records').update({ gdoc_id: did, gdoc_hash: h, gdoc_synced_at: new Date().toISOString(), gdoc_error: null }).eq('id', id);
-    return { id: did };
+    await db.from('v2_office_records').update({ gdoc_id: did, gdoc_hash: h, gdoc_flow: flow, gdoc_modified: mod, gdoc_synced_at: new Date().toISOString(), gdoc_error: shared.length ? 'Could not share with ' + shared.join(', ') : null }).eq('id', id);
+    return { id: did, shared_failed: shared };
   } catch (e) {
-    await db.from('v2_office_records').update({ gdoc_error: String((e as Error).message).slice(0, 200) }).eq('id', id);
+    await db.from('v2_office_records').update({ gdoc_error: String((e as Error).message).slice(0, 200), ...(r.gdoc_id ? {} : { gdoc_hash: null }) }).eq('id', id);
     throw e;
   }
+}
+// Reads what the Secretary typed in the Google Doc back into the record (title and text) while it is still a draft
+async function pullRecord(tok: string, id: string) {
+  const { data: r } = await db.from('v2_office_records').select('*').eq('id', id).maybeSingle();
+  if (!r || !r.gdoc_id || r.confidential || !EDITABLE.includes(r.flow || 'draft')) return { changed: false };
+  let meta: any;
+  try { meta = await g(`https://www.googleapis.com/drive/v3/files/${r.gdoc_id}?fields=modifiedTime,trashed`, tok); }
+  catch (e) { if (e instanceof DriveError && e.status === 404) { await db.from('v2_office_records').update({ gdoc_error: 'The Google Doc was deleted. Tap Make Google Doc.', gdoc_id: null, gdoc_hash: null, gdoc_flow: null }).eq('id', id); return { changed: false }; } throw e; }
+  if (meta.trashed || meta.modifiedTime === r.gdoc_modified) return { changed: false };
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${r.gdoc_id}/export?mimeType=text/plain`, { headers: { Authorization: `Bearer ${tok}` } });
+  if (!res.ok) throw new DriveError(`Google answered ${res.status}`, res.status);
+  const { title, body } = parseDoc(await res.text(), r.title);
+  const changed = title !== r.title || body !== String(r.body || '');
+  const patch: Record<string, unknown> = { gdoc_modified: meta.modifiedTime, gdoc_synced_at: new Date().toISOString(), gdoc_error: null };
+  if (changed) { patch.title = title; patch.body = body || null; }
+  await db.from('v2_office_records').update(patch).eq('id', id);
+  return { changed, record: changed ? { title, body: body || null } : undefined };
+}
+async function pullAll(tok: string) {
+  const { data } = await db.from('v2_office_records').select('id').not('gdoc_id', 'is', null).in('flow', EDITABLE).eq('confidential', false).order('updated_at', { ascending: false }).limit(30);
+  let changed = 0, failed = 0;
+  for (const r of data ?? []) { try { if ((await pullRecord(tok, r.id)).changed) changed++; } catch { failed++; } }
+  return { changed, failed };
 }
 async function syncRecords(tok: string, root: string, limit: number) {
   const { data } = await db.from('v2_office_records').select('id,gdoc_id,gdoc_hash').in('kind', Object.keys(KINDS)).eq('confidential', false).order('created_at').limit(500);
@@ -220,6 +273,25 @@ Deno.serve(async (req) => {
       await db.from('v2_doc_files').update({ drive_file_id: null, drive_error: null }).not('id', 'is', null);
       await setSetting('drive_last_error', null); await setSetting('drive_last_sync', null);
       return json({ ok: true });
+    }
+    if (body.action === 'status') {
+      return json({ linked: !!(await getSecret('drive_refresh')), email: await getSecret('drive_email'), editors: await getEditors() });
+    }
+    if (body.action === 'editors') {
+      if (viaCron) return json({ error: 'Not allowed' }, 403);
+      const list = [...new Set((Array.isArray(body.emails) ? body.emails : []).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))].slice(0, 6);
+      const old = await getEditors(); await setSetting('gdoc_editors', list.join(','));
+      const fresh = list.filter((x) => !old.includes(x)); let bad: string[] = [];
+      if (fresh.length && await getSecret('drive_refresh')) {
+        const tok = await accessToken(); const { data } = await db.from('v2_office_records').select('gdoc_id').not('gdoc_id', 'is', null).eq('confidential', false);
+        for (const d of data ?? []) bad = bad.concat(await shareDoc(tok, d.gdoc_id, fresh));
+      }
+      return json({ editors: list, failed: [...new Set(bad)] });
+    }
+    if (body.action === 'pull') {
+      const tok = await accessToken();
+      if (body.id) return json(await pullRecord(tok, String(body.id)));
+      return json(await pullAll(tok));
     }
     if (body.action === 'record') {
       const tok = await accessToken(); const root = await ensureRoot(tok);

@@ -11,16 +11,20 @@ const tag = s => `<span class="tag ${(ST[s] || [])[1] || ''}">${(ST[s] || [s])[0
 const FLOW = { draft: ['draft', 'warn'], reviewed: ['with the approver', 'warn'], returned: ['returned', 'bad'], approved: ['approved', 'ok'], classified: ['classified', 'ok'], published: ['posted to members', 'ok'] };
 const GDOC = id => `https://docs.google.com/document/d/${id}/edit`;
 const SECK = ['minutes', 'resolution', 'letter_in', 'letter_out'];
-async function makeGdoc(id) {   // asks the Drive function to create or refresh the Google Doc of one record
+async function driveAct(action, extra = {}) {   // talks to the Drive function as the signed-in officer
   const { data } = await sb.auth.getSession();
-  const r = await fetch(`${SB_URL}/functions/v1/drive-sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ action: 'record', id, force: true }) });
+  const r = await fetch(`${SB_URL}/functions/v1/drive-sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ action, ...extra }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(/not linked/i.test(j.error || '') ? 'Google Drive is not linked yet. The SAILS President links it under Documents.' : j.error || 'Google did not answer');
-  if (j.skipped) throw new Error(j.skipped);
   return j;
 }
+const makeGdoc = async id => { const j = await driveAct('record', { id }); if (j.skipped) throw new Error(j.skipped); return j; };
+const pullGdoc = id => driveAct('pull', { id });
+const DOCEDIT = r => SECK.includes(r.kind) && !r.confidential && ['draft', 'returned'].includes(r.flow || 'draft');
 const gdocBox = r => !SECK.includes(r.kind) ? '' : r.confidential ? '<small class="muted" style="display:block;margin-top:6px">Confidential records are never copied to Google Docs.</small>'
-  : `<div class="card pad" style="margin:6px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><small class="muted">Google Docs</small><div>${r.gdoc_id ? `<a href="${GDOC(esc(r.gdoc_id))}" target="_blank" rel="noopener"><b>Open the Google Doc</b></a>` : r.gdoc_error ? '<span class="tag bad">not copied yet</span>' : '<span class="tag warn">copying</span>'}</div>${r.gdoc_error ? `<small class="muted">${esc(r.gdoc_error)}</small>` : r.gdoc_synced_at ? `<small class="muted">Updated ${esc(fmtDate(r.gdoc_synced_at))}. It refreshes whenever this record changes.</small>` : '<small class="muted">A Google Doc is made automatically each time you save.</small>'}</div><button class="btn ghost sm" id="gd">${r.gdoc_id ? 'Refresh now' : 'Make Google Doc'}</button></div>`;
+  : `<div class="card pad" style="margin:6px 0"><small class="muted">Google Docs</small>${r.gdoc_id ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px"><a class="btn gold sm" href="${GDOC(esc(r.gdoc_id))}" target="_blank" rel="noopener">${DOCEDIT(r) ? 'Write in Google Docs' : 'Open the Google Doc'}</a>${DOCEDIT(r) ? '<button class="btn ghost sm" id="gd">Update from the Doc</button>' : ''}</div>
+    <small class="muted" style="display:block;margin-top:6px">${DOCEDIT(r) ? 'Type the document in Google Docs. What you type comes back here by itself, about every 2 minutes, and when you open this record. The text below is a copy.' : 'Sent for approval, so this record is locked. The Google Doc is a copy and edits there are not saved.'}${r.gdoc_synced_at ? ' Last updated ' + esc(fmtDate(r.gdoc_synced_at)) + '.' : ''}</small>`
+    : `<div style="margin-top:4px"><button class="btn gold sm" id="gd">Make Google Doc</button></div><small class="muted" style="display:block;margin-top:6px">${r.gdoc_error ? esc(r.gdoc_error) : 'A Google Doc is made when you save. Tap to make it now.'}</small>`}${r.gdoc_id && r.gdoc_error ? `<small class="muted" style="display:block">${esc(r.gdoc_error)}</small>` : ''}</div>`;
 const ftag = r => r.flow ? `<span class="tag ${FLOW[r.flow][1]}">${FLOW[r.flow][0]}</span>` : tag(r.status);
 const SEC = ['minutes', 'resolution', 'letter_in', 'letter_out'];
 const LEVEL = { low: ['low', 'ok'], medium: ['medium', 'warn'], high: ['high', 'bad'] };
@@ -472,12 +476,20 @@ export async function mountOffice(el, ctx) {
       ${r.kind === 'post' && ptype(r) === 'announcement' && canW && ['approved', 'published'].includes(r.status) && (r.flags || {}).approved_by && !(r.flags || {}).notice ? '<div style="margin-top:10px"><button class="btn gold" id="sn">Send as a notice (phone alert)</button></div>' : ''}${(r.flags || {}).notice ? '<small class="muted" style="display:block;margin-top:6px">Sent as a notice with a phone alert.</small>' : ''}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">${canW && r.flow && ['draft', 'returned'].includes(r.flow) ? '<button class="btn gold" id="sa">Send for approval</button>' : ''}${role === 'auditor' && ['approved', 'classified', 'published'].includes(r.flow) ? `<button class="btn ${r.classification === 'public' ? 'gold' : 'ghost'}" data-cl="public">Non-confidential</button><button class="btn ${r.classification === 'confidential' ? 'gold' : 'ghost'}" data-cl="confidential">Confidential</button>` : ''}${role === 'pio' && r.flow === 'classified' && r.classification === 'public' ? '<button class="btn gold" id="po">Post to members</button>' : ''}${role === 'pio' && r.flow === 'published' ? '<button class="btn ghost" id="td">Take down</button>' : ''}${canW && (!r.flow || ['draft', 'returned'].includes(r.flow)) ? '<button class="btn ghost" id="ed">Edit</button>' : ''}${ctx.profile.real === 'sails_president' || (canW && (!r.flow || ['draft', 'returned'].includes(r.flow))) ? '<button class="btn ghost" id="rm" style="color:#c0392b">Delete</button>' : ''}${canW && r.flow && !['draft', 'returned'].includes(r.flow) ? '<small class="muted" style="width:100%">An approved record can only be deleted by the SAILS President.</small>' : ''}<button class="btn ghost" id="cx">Close</button></div><div class="err" id="er"></div>`, (m, close) => {
       m.querySelector('#cx').onclick = close;
-      m.querySelector('#gd')?.addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Working…'; try { const j = await makeGdoc(r.id); toast('Google Doc ready'); if (j.url) window.open(j.url, '_blank', 'noopener'); close(); load(); } catch (x) { m.querySelector('#er').textContent = x.message; b.disabled = false; b.textContent = 'Try again'; } });
+      m.querySelector('#gd')?.addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; const t0 = b.textContent; b.textContent = 'Working…'; try {
+          if (r.gdoc_id) { const j = await pullGdoc(r.id); toast(j.changed ? 'Updated from the Doc' : 'Already up to date'); if (j.changed) { Object.assign(r, j.record); close(); view(r); load(); } else { b.disabled = false; b.textContent = t0; } }
+          else { const j = await makeGdoc(r.id); toast('Google Doc ready'); if (j.url) window.open(j.url, '_blank', 'noopener'); close(); load(); } }
+        catch (x) { m.querySelector('#er').textContent = x.message; b.disabled = false; b.textContent = 'Try again'; } });
+      if (r.gdoc_id && DOCEDIT(r)) {   // bring in what was typed in the Doc, now and whenever she comes back to the app
+        const again = () => pullGdoc(r.id).then(j => { if (j.changed && m.isConnected) { Object.assign(r, j.record); close(); view(r); } }).catch(() => {});
+        again(); const back = () => { if (!m.isConnected) { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); } else if (!document.hidden) again(); };
+        document.addEventListener('visibilitychange', back); window.addEventListener('focus', back);
+      }
       const save = async patch => { try { await db(sb.from('v2_office_records').update(patch).eq('id', r.id)); Object.assign(r, patch); load(); } catch (x) { m.querySelector('#er').textContent = x.message; } };
       m.querySelectorAll('[data-f]').forEach(b => b.onchange = () => { const flags = { ...(r.flags || {}), [b.dataset.f]: b.checked }; save({ flags }); });
       m.querySelectorAll('[data-it]').forEach(b => b.onchange = () => { const items = (r.items || []).map((x, i) => i === +b.dataset.it ? { ...x, done: b.checked } : x); save({ items }); });
       const rpc = (fn, args, msg) => async () => { try { await db(sb.rpc(fn, args)); close(); toast(msg); load(); } catch (x) { m.querySelector('#er').textContent = x.message; } };
-      m.querySelector('#sa')?.addEventListener('click', rpc('v2_doc_review', { p_id: r.id }, 'Sent for approval'));
+      m.querySelector('#sa')?.addEventListener('click', async () => { if (r.gdoc_id && DOCEDIT(r)) { try { await pullGdoc(r.id); } catch { /* sends what the record holds */ } } rpc('v2_doc_review', { p_id: r.id }, 'Sent for approval')(); });
       m.querySelectorAll('[data-cl]').forEach(b => b.onclick = rpc('v2_doc_classify', { p_id: r.id, p_class: b.dataset.cl }, b.dataset.cl === 'public' ? 'Marked non-confidential' : 'Marked confidential'));
       m.querySelector('#po')?.addEventListener('click', rpc('v2_doc_publish', { p_id: r.id, p_on: true }, 'Posted. Members can read it now.'));
       m.querySelector('#td')?.addEventListener('click', rpc('v2_doc_publish', { p_id: r.id, p_on: false }, 'Taken down'));
@@ -498,12 +510,14 @@ export async function mountOffice(el, ctx) {
   }
   function form(kinds, r, types) {
     const k0 = r ? r.kind : kinds[0], editing = !!r, t0 = r ? ptype(r) : (types ? types[0] : 'publication');
-    const html = k => { const K = KIND[k], v = r || {}, plan = k === 'plan';
+    const gdOn = k => SECK.includes(k) && (!editing || !!r.gdoc_id) && !(r && r.confidential);   // the text is written in Google Docs
+    const html = k => { const K = KIND[k], v = r || {}, plan = k === 'plan', gd = gdOn(k), hasDoc = editing && !!v.gdoc_id;
       return `${kinds.length > 1 && !editing ? `<label>Type</label><select name="kind" id="kk">${kinds.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${KIND[x].l}</option>`).join('')}</select>` : ''}
-        <label>${K.t}</label><input name="title" maxlength="120" required value="${esc(v.title || '')}"><label>Date</label><input name="on_date" type="date" required value="${esc(v.on_date || todayISO())}">
+        ${hasDoc ? `<input type="hidden" name="title" value="${esc(v.title || '')}"><small class="muted" style="display:block;margin:6px 0">The title is the first line of the Google Doc. Change it there.</small>` : `<label>${K.t}</label><input name="title" maxlength="120" required value="${esc(v.title || '')}">`}<label>Date</label><input name="on_date" type="date" required value="${esc(v.on_date || todayISO())}">
         <label>${K.p}</label><input name="party" maxlength="100" value="${esc(v.party || '')}">
         ${K.event ? `<label>Event (optional)</label><select name="event_id"><option value="">Not linked to an event</option>${X.events.map(e => `<option value="${e.id}"${v.event_id === e.id ? ' selected' : ''}>${esc(e.title)} · ${fmtDate(e.event_date)}</option>`).join('')}</select>` : ''}
-        <label>${K.b}</label><textarea name="body" rows="4" maxlength="3000">${esc(v.body || '')}</textarea>
+        ${gd && !editing ? `<div class="card pad" id="gdnote" style="margin:10px 0"><b>You will write this in Google Docs</b><small class="muted" style="display:block;margin-top:4px">Tap Save and the Google Doc opens, already set up for a ${esc(K.l.toLowerCase())}. Everything you type there comes back into this record by itself.</small><label>Your Google email (so you can edit the Doc)</label><input name="gmail" type="email" maxlength="120" placeholder="you@gmail.com" autocomplete="email"></div>` : ''}
+        <div id="bodybox"${gd ? ' style="display:none"' : ''}><label>${K.b}${SECK.includes(k) && !editing ? ' (only for confidential records)' : ''}</label><textarea name="body" rows="4" maxlength="3000">${esc(v.body || '')}</textarea></div>
         ${K.link ? `<label>${K.link}</label><input name="link" type="url" maxlength="300" placeholder="https://" value="${esc(v.link || '')}">` : ''}
         ${K.items ? `<label>${K.items}</label><textarea name="items" rows="6">${esc(editing ? (v.items || []).map(i => i.t).join('\n') : CHECKLIST)}</textarea>` : ''}
         ${K.level ? `<label>How serious</label><select name="level"><option value="low"${v.level === 'low' ? ' selected' : ''}>Low</option><option value="medium"${!v.level || v.level === 'medium' ? ' selected' : ''}>Medium</option><option value="high"${v.level === 'high' ? ' selected' : ''}>High</option></select>` : ''}
@@ -516,10 +530,13 @@ export async function mountOffice(el, ctx) {
       m.querySelector('#cx').onclick = close;
       const bindKk = () => m.querySelector('#kk')?.addEventListener('change', e => { m.querySelector('#fb').innerHTML = html(e.target.value); bindKk(); });
       bindKk();
-      m.querySelector('#fb').addEventListener('change', e => { if (e.target.id === 'pt') { const sx = m.querySelector('#stt'); if (sx) sx.innerHTML = statusOpts('post', e.target.value, sx.value); const c = m.querySelector('#consrow'); if (c) c.style.display = ['documentation', 'media'].includes(e.target.value) ? '' : 'none'; } });
+      if (!editing && SECK.includes(k0)) driveAct('status').then(j => { const g = m.querySelector('[name=gmail]'); if (g && j.editors?.length) g.value = j.editors[0]; }).catch(() => {});
+      m.querySelector('#fb').addEventListener('change', e => { if (e.target.name === 'confidential' && SECK.includes(m.querySelector('#kk')?.value || k0) && !(editing && r.gdoc_id)) { const on = e.target.checked; m.querySelector('#bodybox').style.display = on ? '' : 'none'; const gn = m.querySelector('#gdnote'); if (gn) gn.style.display = on ? 'none' : ''; } if (e.target.id === 'pt') { const sx = m.querySelector('#stt'); if (sx) sx.innerHTML = statusOpts('post', e.target.value, sx.value); const c = m.querySelector('#consrow'); if (c) c.style.display = ['documentation', 'media'].includes(e.target.value) ? '' : 'none'; } });
       m.querySelector('#f').onsubmit = async e => {
         e.preventDefault(); const f = new FormData(e.target), kind = f.get('kind') || k0, K = KIND[kind], n = s => String(f.get(s) ?? '').trim() || null;
         const p = { title: n('title'), on_date: f.get('on_date'), party: n('party'), body: n('body'), status: f.get('status') };
+        const gdMode = SECK.includes(kind) && f.get('confidential') !== 'on' && (!editing || !!r.gdoc_id);
+        if (gdMode) delete p.body;
         if (kind === 'post') {
           const type = f.get('ptype') || 'publication', fl = { ...(r?.flags || {}), type }, need = postChecks(type);
           ['privacy', 'branding', 'comms', 'consent'].forEach(c => { fl[c] = f.get('fl_' + c) === 'on'; });
@@ -529,6 +546,20 @@ export async function mountOffice(el, ctx) {
         }
         if (K.link) p.link = n('link'); if (K.event) p.event_id = f.get('event_id') || null; if (K.level) p.level = f.get('level'); if (K.conf) p.confidential = f.get('confidential') === 'on';
         if (K.items) { const old = r?.items || []; p.items = String(f.get('items') || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 40).map(t => ({ t, done: !!old.find(o => o.t === t)?.done })); }
+        if (gdMode && !editing) {   // new minutes / resolution / letter: make the record, then open it as a Google Doc
+          const b = m.querySelector('#f button.gold'); b.disabled = true; b.textContent = 'Making your Google Doc…';
+          try {
+            const gm = String(f.get('gmail') || '').trim().toLowerCase(); let st = null;
+            try { st = await driveAct('status'); if (gm && st.editors && !st.editors.includes(gm)) await driveAct('editors', { emails: [...st.editors, gm] }); } catch { /* Drive not linked: the record is still saved */ }
+            const row = await db(sb.from('v2_office_records').insert({ ...p, kind }).select('id').single());
+            let j = null, why = '';
+            try { j = await makeGdoc(row.id); } catch (x) { why = x.message; }
+            close(); load();
+            if (j && j.url) modal(`<h3>Your Google Doc is ready</h3><p>Type it there. What you type comes back into the app by itself, and you can send it for approval from the record when it is done.</p>${(j.shared_failed || []).length ? `<p class="err">Google would not share it with ${esc(j.shared_failed.join(', '))}. Check that the email is a Google account, or ask the SAILS President to open the Doc.</p>` : !gm && !(st?.editors || []).length ? '<p class="err">No Google email was given, so only the SAILS President can open it. Open the record and add your email by editing it later, or ask the SAILS President.</p>' : ''}<div style="display:flex;gap:8px;margin-top:12px"><a class="btn gold" style="flex:1;text-align:center" href="${esc(j.url)}" target="_blank" rel="noopener" id="go">Open Google Docs</a><button class="btn ghost" id="cx">Later</button></div>`, (m2, c2) => { m2.querySelector('#cx').onclick = c2; m2.querySelector('#go').onclick = () => setTimeout(c2, 300); });
+            else toast('Saved. The Google Doc could not be made: ' + (why || 'try Make Google Doc on the record.'), true);
+          } catch (x) { m.querySelector('#er').textContent = x.message; b.disabled = false; b.textContent = 'Save'; }
+          return;
+        }
         try { await db(editing ? sb.from('v2_office_records').update(p).eq('id', r.id) : sb.from('v2_office_records').insert({ ...p, kind })); close(); toast('Saved'); load(); } catch (x) { m.querySelector('#er').textContent = x.message; }
       };
     });

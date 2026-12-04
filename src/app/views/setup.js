@@ -62,6 +62,7 @@ export const STEPS = [
   { v: 'v90', file: 'v90_help_desk_log.sql', does: 'Help Desk log: questions the AI could not answer and thumbs up/down, for the officers to improve the guide', check: fn('v2_help_log_summary', { p_days: 1 }) },
   { v: 'v91', file: 'v91_officer_alerts.sql', does: 'Officer alerts: send yourself a test notification and check this phone is registered', check: fn('v2_push_mine') },
   { v: 'v92', file: 'v92_records_to_google_docs.sql', does: 'Secretary minutes, resolutions and letters become Google Docs automatically', check: table('v2_office_records', 'gdoc_id') },
+  { v: 'v93', file: 'v93_google_docs_as_editor.sql', does: 'Secretary types in Google Docs and the text comes back into the record by itself', check: table('v2_office_records', 'gdoc_modified') },
   { v: 'v86', file: 'v86_archives.sql', does: 'Archives tab: the SAILS Secretary writes minutes and other non-confidential documents, the SAILS President approves, and approved documents show to students in Records', check: mark('v86') },
   { v: 'v70', file: 'v70_periods_by_class.sql', does: 'Line of Authority step 3b: every class has its own period and month close; students see their own class only', check: mark('v70') },
   { v: 'v43', file: 'v43_line_of_authority.sql', does: 'The President decides on what the VPs and Secretary send up, and no longer works inside the VP desks', check: null },
