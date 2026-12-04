@@ -1,4 +1,4 @@
-import { sb, db, watch, esc, toast, modal, skeleton, confirmDialog, fmtDate, todayISO, printHTML, letterhead, peso, askText } from '../core.js';
+import { sb, db, watch, esc, toast, modal, skeleton, confirmDialog, fmtDate, todayISO, printHTML, letterhead, peso, askText, SB_URL, SB_KEY } from '../core.js';
 import { ymManila } from '../money.js';
 
 /* Office desks for the SAILS Secretary (Second Mate), Auditor (Third Mate), PIO (OIC) and Marshals (Bosun).
@@ -9,6 +9,18 @@ const ST = { draft: ['draft', 'warn'], filed: ['filed', 'ok'], adopted: ['adopte
   resolved: ['resolved', 'ok'], approved: ['approved', 'ok'], published: ['published', 'ok'], planned: ['planned', 'warn'], done: ['done', 'ok'], cancelled: ['cancelled', ''] };
 const tag = s => `<span class="tag ${(ST[s] || [])[1] || ''}">${(ST[s] || [s])[0]}</span>`;
 const FLOW = { draft: ['draft', 'warn'], reviewed: ['with the approver', 'warn'], returned: ['returned', 'bad'], approved: ['approved', 'ok'], classified: ['classified', 'ok'], published: ['posted to members', 'ok'] };
+const GDOC = id => `https://docs.google.com/document/d/${id}/edit`;
+const SECK = ['minutes', 'resolution', 'letter_in', 'letter_out'];
+async function makeGdoc(id) {   // asks the Drive function to create or refresh the Google Doc of one record
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(`${SB_URL}/functions/v1/drive-sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ action: 'record', id, force: true }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(/not linked/i.test(j.error || '') ? 'Google Drive is not linked yet. The SAILS President links it under Documents.' : j.error || 'Google did not answer');
+  if (j.skipped) throw new Error(j.skipped);
+  return j;
+}
+const gdocBox = r => !SECK.includes(r.kind) ? '' : r.confidential ? '<small class="muted" style="display:block;margin-top:6px">Confidential records are never copied to Google Docs.</small>'
+  : `<div class="card pad" style="margin:6px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><small class="muted">Google Docs</small><div>${r.gdoc_id ? `<a href="${GDOC(esc(r.gdoc_id))}" target="_blank" rel="noopener"><b>Open the Google Doc</b></a>` : r.gdoc_error ? '<span class="tag bad">not copied yet</span>' : '<span class="tag warn">copying</span>'}</div>${r.gdoc_error ? `<small class="muted">${esc(r.gdoc_error)}</small>` : r.gdoc_synced_at ? `<small class="muted">Updated ${esc(fmtDate(r.gdoc_synced_at))}. It refreshes whenever this record changes.</small>` : '<small class="muted">A Google Doc is made automatically each time you save.</small>'}</div><button class="btn ghost sm" id="gd">${r.gdoc_id ? 'Refresh now' : 'Make Google Doc'}</button></div>`;
 const ftag = r => r.flow ? `<span class="tag ${FLOW[r.flow][1]}">${FLOW[r.flow][0]}</span>` : tag(r.status);
 const SEC = ['minutes', 'resolution', 'letter_in', 'letter_out'];
 const LEVEL = { low: ['low', 'ok'], medium: ['medium', 'warn'], high: ['high', 'bad'] };
@@ -456,9 +468,11 @@ export async function mountOffice(el, ctx) {
       <small class="muted">Added by ${esc(r.created_by_name || '—')}</small>
       ${r.kind === 'post' && ptype(r) === 'announcement' ? `<div class="card pad" style="margin:8px 0"><small class="muted">Official announcement</small><div>${(r.flags || {}).approved_by ? `Approved by ${esc(r.flags.approved_by)}${r.flags.approved_at ? ' · ' + fmtDate(r.flags.approved_at) : ''}` : r.status === 'review' ? 'Waiting for the Mayor’s approval' : 'Not sent to the Mayor yet'}</div>${(r.flags || {}).return_note ? `<div style="margin-top:6px"><small class="muted">Returned by the Mayor</small><div>${esc(r.flags.return_note)}</div></div>` : ''}</div>` : ''}
       ${role === 'mayor' && r.kind === 'post' && ptype(r) === 'announcement' && ['review', 'approved'].includes(r.status) && !(r.flags || {}).notice ? `<div style="display:flex;gap:8px;margin-top:10px">${r.status === 'review' ? '<button class="btn gold" id="ma">Approve announcement</button>' : ''}<button class="btn ghost" id="mr">Return with a note</button></div>` : ''}
+      ${gdocBox(r)}
       ${r.kind === 'post' && ptype(r) === 'announcement' && canW && ['approved', 'published'].includes(r.status) && (r.flags || {}).approved_by && !(r.flags || {}).notice ? '<div style="margin-top:10px"><button class="btn gold" id="sn">Send as a notice (phone alert)</button></div>' : ''}${(r.flags || {}).notice ? '<small class="muted" style="display:block;margin-top:6px">Sent as a notice with a phone alert.</small>' : ''}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">${canW && r.flow && ['draft', 'returned'].includes(r.flow) ? '<button class="btn gold" id="sa">Send for approval</button>' : ''}${role === 'auditor' && ['approved', 'classified', 'published'].includes(r.flow) ? `<button class="btn ${r.classification === 'public' ? 'gold' : 'ghost'}" data-cl="public">Non-confidential</button><button class="btn ${r.classification === 'confidential' ? 'gold' : 'ghost'}" data-cl="confidential">Confidential</button>` : ''}${role === 'pio' && r.flow === 'classified' && r.classification === 'public' ? '<button class="btn gold" id="po">Post to members</button>' : ''}${role === 'pio' && r.flow === 'published' ? '<button class="btn ghost" id="td">Take down</button>' : ''}${canW && (!r.flow || ['draft', 'returned'].includes(r.flow)) ? '<button class="btn ghost" id="ed">Edit</button>' : ''}${ctx.profile.real === 'sails_president' || (canW && (!r.flow || ['draft', 'returned'].includes(r.flow))) ? '<button class="btn ghost" id="rm" style="color:#c0392b">Delete</button>' : ''}${canW && r.flow && !['draft', 'returned'].includes(r.flow) ? '<small class="muted" style="width:100%">An approved record can only be deleted by the SAILS President.</small>' : ''}<button class="btn ghost" id="cx">Close</button></div><div class="err" id="er"></div>`, (m, close) => {
       m.querySelector('#cx').onclick = close;
+      m.querySelector('#gd')?.addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Working…'; try { const j = await makeGdoc(r.id); toast('Google Doc ready'); if (j.url) window.open(j.url, '_blank', 'noopener'); close(); load(); } catch (x) { m.querySelector('#er').textContent = x.message; b.disabled = false; b.textContent = 'Try again'; } });
       const save = async patch => { try { await db(sb.from('v2_office_records').update(patch).eq('id', r.id)); Object.assign(r, patch); load(); } catch (x) { m.querySelector('#er').textContent = x.message; } };
       m.querySelectorAll('[data-f]').forEach(b => b.onchange = () => { const flags = { ...(r.flags || {}), [b.dataset.f]: b.checked }; save({ flags }); });
       m.querySelectorAll('[data-it]').forEach(b => b.onchange = () => { const items = (r.items || []).map((x, i) => i === +b.dataset.it ? { ...x, done: b.checked } : x); save({ items }); });
