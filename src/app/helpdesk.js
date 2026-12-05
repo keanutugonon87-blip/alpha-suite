@@ -1,4 +1,5 @@
 import { esc } from './core.js';
+import { parseDraft, DRAFT_KINDS } from './draft.js';
 import { getLang, setLang } from './i18n.js';
 
 /* SAILS Help Desk: a floating button that opens a small chat. It answers from a built-in list of questions and answers
@@ -81,6 +82,9 @@ const KB = [
   { id: 'o-alerts', a: 'officer', r: ['vp_internal', 'mayor', 'sails_president', 'secretary', 'treasurer', 'auditor'], k: 'alert alerts notification notifications buzz vibrate vibration push bell not working no sound test',
     q: ['Why do I get no notifications, and how do I make my phone buzz?', 'Nganong wala koy notification, ug unsaon pag-vibrate sa phone?'],
     t: ['Tap the 🔔 bell at the top of the screen, then Turn on alerts and allow notifications. Tap Send me a test to check it. Android buzzes for every alert (longer for urgent ones). On iPhone, first Add to Home Screen, then open the app from its icon and turn alerts on; iPhone shows the banner and sound but does not allow web vibration. If the browser blocked notifications, allow them in the site settings and try again.', 'I-tap ang 🔔 sa taas, dayon Turn on alerts ug i-allow ang notifications. I-tap ang Send me a test aron masusi. Ang Android mo-vibrate; ang iPhone dili gyud mo-vibrate sa web apan makakita og banner ug sound kon naka Add to Home Screen.'] },
+  { id: 'o-draft', a: 'officer', r: ['secretary', 'mayor'], k: 'draft write minutes resolution letter timon ai help write agenda',
+    q: ['Can Timon write my minutes, resolution or letter?', 'Mahimo ba ni Timon nga mag-draft sa minutes, resolution o letter?'],
+    t: ['Yes. Ask for it with the facts, for example: Draft a resolution approving the Foundation Day budget, passed 12-0 on December 3. Timon writes a draft and shows it on a card. Nothing is saved until you tap Save draft + make Google Doc. It then makes the record on the Secretary desk and opens the Google Doc, where you finish it. Timon never invents names, votes or dates; check every [fill in] gap.', 'Oo. Pangayo uban sa mga detalye, pananglitan: Draft a resolution approving the Foundation Day budget. Magsulat si Timon og draft ug ipakita sa card. Walay ma-save hangtod i-tap nimo ang Save draft + make Google Doc. Dayon himoon ang record sa Secretary desk ug mo-abli ang Google Doc para tapuson nimo.'] },
   { id: 'o-gdocs', a: 'officer', r: ['secretary', 'mayor', 'sails_president'], k: 'google docs doc drive minutes resolution letter type typing write sync gdoc',
     q: ['How do I type minutes and resolutions in Google Docs?', 'Unsaon pag-type og minutes ug resolution sa Google Docs?'],
     t: ['On the Secretary desk tap Add, pick the type, give it a title and your Google email, then Save. The Google Doc opens already set up (WHEREAS and RESOLVED for a resolution, Present and Agenda for minutes). Type everything there. It comes back into the app by itself about every 2 minutes and whenever you open the record, so it stays a draft you can send for approval from the record. After you send it, the record is locked and the Doc is only a copy. Confidential records are not copied. The SAILS President must link Google Drive first, under Documents.', 'Sa Secretary desk i-tap ang Add, pili og type, butangi og title ug imong Google email, dayon Save. Mo-abli ang Google Doc nga andam na. Dinhi ka mag-type. Mobalik kini sa app kada mga 2 ka minuto ug kon abliha nimo ang record, busa draft gihapon nga imong ipadala para approval. Human ipadala, locked na ang record ug kopya na lang ang Doc. Dili kopyahon ang confidential. Kinahanglan unang i-link sa SAILS President ang Google Drive.'] },
@@ -259,6 +263,30 @@ export function mountHelpDesk() {
     return `<div class="hd-a"><b>${esc(e.q[idx])}</b><div class="hd-t">${esc(e.t[idx]).replace(/\n/g, '<br>')}</div>
       ${e.go && me().audience === 'officer' ? `<a class="btn ghost sm" href="#/staff/${e.go}">${esc(L('Open it', 'Ablihi'))}</a>` : ''}</div>`;
   };
+  const draftCard = dr => `<div class="hd-draft"><b>${esc(L('Draft ready: ', 'Draft andam na: ') + DRAFT_KINDS[dr.kind])}</b><div class="hd-dt">${esc(dr.title)}</div><pre class="hd-db">${esc(dr.body)}</pre>
+    <label>${esc(L('Your Google email (so you can edit the Doc)', 'Imong Google email (aron ka maka-edit sa Doc)'))}</label><input type="email" class="hd-em" maxlength="120" placeholder="you@gmail.com" autocomplete="email">
+    <div class="hd-dact"><button type="button" class="btn gold sm" data-dsave>${esc(L('Save draft + make Google Doc', 'I-save ang draft + himoa ang Google Doc'))}</button><button type="button" class="btn ghost sm" data-dcopy>${esc(L('Copy text', 'Kopyaha'))}</button></div>
+    <p class="hd-s">${esc(L('Nothing is saved until you tap Save. You can change everything in Google Docs afterwards.', 'Walay ma-save hangtod i-tap nimo ang Save. Mausab nimo tanan sa Google Docs human.'))}</p><div class="hd-dr" aria-live="polite"></div></div>`;
+  async function wireDraft(card, dr) {
+    if (!card) return;
+    const res = card.querySelector('.hd-dr'), btn = card.querySelector('[data-dsave]');
+    import('./views/office.js').then(o => o.driveAct('status')).then(j => { const em = card.querySelector('.hd-em'); if (em && !em.value && j.editors?.length) em.value = j.editors[0]; }).catch(() => {});
+    card.querySelector('[data-dcopy]').onclick = e => { try { navigator.clipboard.writeText(dr.title + '\n\n' + dr.body).then(() => { e.target.textContent = '✓'; }, () => {}); } catch { /* clipboard unavailable */ } };
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = L('Saving…', 'Nag-save…'); res.textContent = '';
+      try {
+        const [o, core] = await Promise.all([import('./views/office.js'), import('./core.js')]);
+        const gm = card.querySelector('.hd-em').value.trim().toLowerCase();
+        try { const st = await o.driveAct('status'); if (gm && st.editors && !st.editors.includes(gm)) await o.driveAct('editors', { emails: [...st.editors, gm] }); } catch { /* Drive not linked: the draft is still saved */ }
+        const row = await core.db(core.sb.from('v2_office_records').insert({ kind: dr.kind, title: dr.title, body: dr.body, on_date: core.todayISO(), status: 'draft' }).select('id').single());
+        let url = '', why = '';
+        try { url = (await o.makeGdoc(row.id)).url || ''; } catch (x) { why = x.message; }
+        btn.remove();
+        res.innerHTML = `<p><b>${esc(L('Saved as a draft on the Secretary desk.', 'Na-save isip draft sa Secretary desk.'))}</b></p><div class="hd-dact">${url ? `<a class="btn gold sm" href="${esc(url)}" target="_blank" rel="noopener">${esc(L('Open Google Doc', 'Ablihi ang Google Doc'))}</a>` : ''}<a class="btn ghost sm" href="#/staff/office">${esc(L('Open the record', 'Ablihi ang record'))}</a></div>${why ? `<p class="hd-s">${esc(L('The Google Doc was not made: ', 'Wala nahimo ang Google Doc: ') + why)}</p>` : ''}`;
+        mood('cheer', 2600);
+      } catch (x) { btn.disabled = false; btn.textContent = L('Try again', 'Sulayi pag-usab'); res.textContent = x.message || 'Could not save'; }
+    };
+  }
   function say(html, who) { const d = document.createElement('div'); d.className = 'hd-m ' + who; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function chips() {
     const { audience } = me(), idx = getLang() === 'ceb' ? 1 : 0;
@@ -303,15 +331,21 @@ export function mountHelpDesk() {
       mood(d.unsure ? 'unsure' : (QUOTA && QUOTA.left <= 2 ? 'worried' : baseMood()), d.unsure ? 4000 : 0);
       let goId = null;
       if (audience === 'officer') { const gm = d.text.match(/^\s*GO:\s*([a-z-]+)\s*$/im); if (gm) { d.text = d.text.replace(gm[0], '').replace(/\n{3,}/g, '\n\n').trim(); if (navList().some(x => x[0] === gm[1])) goId = gm[1]; } }
-      const top = audience === 'officer' && !goId ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
+      let draft = null;
+      if (audience === 'officer' && ['secretary', 'mayor'].includes(role)) { const pd = parseDraft(d.text); d.text = pd.text; draft = pd.draft; }
+      const top = audience === 'officer' && !goId && !draft ? search(t, audience, role).find(h => h.e.go && h.s >= 5) : null;
       const goLabel = goId ? (navList().find(x => x[0] === goId) || [])[1] : '';
       const openBtn = goId ? `<a class="btn ghost sm hd-open" href="#/staff/${goId}">${esc(L('Open ', 'Ablihi ') + goLabel)} →</a>` : top ? `<a class="btn ghost sm hd-open" href="#/staff/${top.e.go}">${esc(L('Open it', 'Ablihi'))} →</a>` : '';
       const nx = (d.next || []).map(x => `<button type="button" class="hd-chip hd-nx" data-q="${esc(x)}">${esc(x)}</button>`).join('');
+      const src = !draft && !d.unsure ? search(t, audience, role).find(h => h.s >= 6) : null;   // the guide entry this answer most likely rests on, so it can be checked
       w.innerHTML = `${rich(d.text)}
+        ${draft ? draftCard(draft) : ''}
         ${openBtn}
+        ${src ? `<details class="hd-src"><summary>📖 ${esc(L('From the guide: ', 'Gikan sa guide: ') + src.e.q[getLang() === 'ceb' ? 1 : 0])}</summary>${ans(src.e)}</details>` : ''}
         ${d.unsure ? `<p class="hd-s">${esc(L('I have noted this question so the officers can add a proper answer.', 'Gi-tala nako kini nga pangutana aron makadugang ang mga officer og husto nga tubag.'))}</p>` : ''}
         ${nx ? `<div class="hd-chips">${nx}</div>` : ''}
         <div class="hd-fb"><button type="button" data-fb="up" aria-label="Helpful">👍</button><button type="button" data-fb="down" aria-label="Not helpful">👎</button><button type="button" data-copy aria-label="Copy">📋</button><span class="hd-ai">${esc(L('AI answer', 'Tubag sa AI'))}</span></div>`;
+      if (draft) wireDraft(w.querySelector('.hd-draft'), draft);
       w.querySelectorAll('.hd-nx').forEach(bt => bt.onclick = () => { w.querySelectorAll('.hd-nx').forEach(x => { x.disabled = true; }); ask(bt.dataset.q); });
       w.querySelector('[data-copy]')?.addEventListener('click', e => { try { navigator.clipboard.writeText(d.text).then(() => { e.target.textContent = '✓'; }, () => {}); } catch { /* clipboard unavailable */ } });
       w.querySelectorAll('[data-fb]').forEach(bt => bt.onclick = () => { sendFeedback(t, d.text, bt.dataset.fb === 'up'); if (bt.dataset.fb === 'up') mood('cheer', 2600); w.querySelector('.hd-fb').innerHTML = `<span class="hd-ai">${esc(L('Thanks for the feedback!', 'Salamat sa feedback!'))}</span>`; });

@@ -603,3 +603,14 @@ html[data-theme=dark] .hd-chip:hover{background:#1c3260}
 .hd-av{cursor:pointer}.hd-av.spin1 .wh-spin{animation:whspin .5s ease-in-out 2}
 .hd-think{font-size:.88rem;color:var(--soft);font-style:italic}
 @media (prefers-reduced-motion:reduce){.wh-eye,.hd-av,.hd-fab span{animation:none}}
+/* Timon: drafting card and guide source */
+.hd-draft{margin-top:10px;padding:10px;border:1px solid #bcd3ea;border-radius:14px;background:#fff}
+.hd-draft .hd-dt{font-weight:700;margin:4px 0}
+.hd-draft .hd-db{white-space:pre-wrap;font:inherit;font-size:.88rem;max-height:200px;overflow:auto;background:#f4f8fc;border-radius:10px;padding:8px;margin:0 0 8px;color:#0c1f5c}
+.hd-draft label{display:block;font-size:.78rem;color:var(--soft);margin:6px 0 2px}
+.hd-draft .hd-em{width:100%;box-sizing:border-box}
+.hd-dact{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hd-dr{font-size:.88rem;color:var(--soft)}
+.hd-src{margin-top:8px;font-size:.82rem}
+.hd-src summary{cursor:pointer;color:var(--soft)}
+.hd-src .hd-a{margin-top:6px}

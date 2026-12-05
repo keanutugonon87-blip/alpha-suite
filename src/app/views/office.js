@@ -11,14 +11,14 @@ const tag = s => `<span class="tag ${(ST[s] || [])[1] || ''}">${(ST[s] || [s])[0
 const FLOW = { draft: ['draft', 'warn'], reviewed: ['with the approver', 'warn'], returned: ['returned', 'bad'], approved: ['approved', 'ok'], classified: ['classified', 'ok'], published: ['posted to members', 'ok'] };
 const GDOC = id => `https://docs.google.com/document/d/${id}/edit`;
 const SECK = ['minutes', 'resolution', 'letter_in', 'letter_out'];
-async function driveAct(action, extra = {}) {   // talks to the Drive function as the signed-in officer
+export async function driveAct(action, extra = {}) {   // talks to the Drive function as the signed-in officer
   const { data } = await sb.auth.getSession();
   const r = await fetch(`${SB_URL}/functions/v1/drive-sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ action, ...extra }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(/not linked/i.test(j.error || '') ? 'Google Drive is not linked yet. The SAILS President links it under Documents.' : j.error || 'Google did not answer');
   return j;
 }
-const makeGdoc = async id => { const j = await driveAct('record', { id }); if (j.skipped) throw new Error(j.skipped); return j; };
+export const makeGdoc = async id => { const j = await driveAct('record', { id }); if (j.skipped) throw new Error(j.skipped); return j; };
 const pullGdoc = id => driveAct('pull', { id });
 const DOCEDIT = r => SECK.includes(r.kind) && !r.confidential && ['draft', 'returned'].includes(r.flow || 'draft');
 const gdocBox = r => !SECK.includes(r.kind) ? '' : r.confidential ? '<small class="muted" style="display:block;margin-top:6px">Confidential records are never copied to Google Docs.</small>'
