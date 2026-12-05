@@ -172,7 +172,7 @@ export async function renderStaff(root, tabId) {
     const members = tabs.filter(t => ids.includes(t.id)); if (members.length < 2) continue;
     if (members.some(m => m.id === tabId)) { ctx.section = tabId; tabId = hid; }
     const at = tabs.indexOf(members[0]);
-    tabs = tabs.filter(t => !members.includes(t)); tabs.splice(Math.min(at, tabs.length), 0, { id: hid, label: hlabel, roles: [], load: () => { members.forEach(t => t.load().catch(() => {})); return import('./hub.js').then(m => (e2, c2) => m.mountHub(e2, c2, hid, members.map(t => [t.id, tabLabel(t), t.load]))); } });
+    tabs = tabs.filter(t => !members.includes(t)); tabs.splice(Math.min(at, tabs.length), 0, { id: hid, label: hlabel, roles: [], load: () => { members.forEach(t => t.load().catch(() => {})); return import('./hub.js').then(m => (e2, c2) => m.mountHub(e2, c2, hid, members.map(t => [t.id, tabLabel(t), t.load]), hlabel)); } });
   }
   if (deputy) tabs.splice(1, 0, { id: 'office', label: 'President Desk', roles: [], load: () => import('./president.js').then(m => (e2, c2) => m.mountPresident(e2, { ...c2, mode: 'pres', profile: { ...c2.profile, role: 'mayor' } })) });
   { const ORDER = slim === 'cm' ? ['home', 'directives', 'report', 'class', 'money', 'office', 'tools'] : slim === 'vpi' ? ['home', 'classup', 'directives', 'procurement', 'vp', 'money', 'records'] : null;

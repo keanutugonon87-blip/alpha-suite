@@ -643,3 +643,8 @@ html[data-theme=dark] .hd-chip:hover{background:#1c3260}
 .ai :focus-visible{outline:3px solid #2f6fe0;outline-offset:2px}
 .ai-note{font-size:.78rem;margin:0}
 .sr{position:absolute;left:-9999px}
+
+/* Shared page header (breadcrumb, title, purpose) */
+.pagehead{margin:2px 2px 12px}.ph-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0 0 2px;padding:0;font-size:.82rem;color:var(--soft)}
+.ph-crumbs li+li::before{content:"›";margin-right:4px}.ph-crumbs li[aria-current]{font-weight:600;color:var(--navy)}
+.ph-title{font-size:clamp(1.25rem,4.5vw,1.65rem);margin:0}.ph-desc{margin:4px 0 0;color:var(--soft);font-size:.95rem;max-width:65ch}
