@@ -33,3 +33,6 @@ B. Shared components + PageHeader/breadcrumbs, applied first to Student access, 
 C. Audit view upgrade (date, user, module filters; export is logged).
 D. DONE (6 Dec 2026), owner chose option 2: blueprint navy #101D35, gold #D6AD48, neutral workspace #F3F5F8, border #D9E0E8, text #1C2736/#536174, info #356EAA; kept Cinzel headings, Atkinson Hyperlegible body, round corners and the faint sea grid. Success/danger text darkened (#1E6F4D, #A63B3B) so status tags pass 4.5:1; dark theme retuned to match. Colours only: no layout, data or permission changes.
 E. DONE as a release and rollback guide (`docs/RELEASE_AND_ROLLBACK.md`), no staging project: owner chose no new cost on 6 Dec 2026.
+
+## Palette update (6 Dec 2026)
+The owner asked for the SAILS crest colours instead of navy. Sampled from `assets/wolf-crest.png` and `sails-wordmark.jpg`: green `#017F20` (wordmark `#007918`), gold `#FED902`, black and white. Applied: deep green `#0A3D1B` for headings and the dark shell, brand green `#017F20` for links and selected items, gold `#FED902` for primary action buttons, warm off-white `#F6F8F2` workspace, green-tinted borders. Dark theme is a dark green. All text pairs checked at 4.5:1 or better. The Timon whale illustration is still blue.
