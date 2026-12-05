@@ -28,7 +28,7 @@ Read-only audit. No code or database changes were made. "Verified" means I read 
 Official logo, motto and brand assets; exact permission boundaries; QR and PIN policy; approval matrix per request type; finance categories and retention; which modules are active vs legacy; data privacy and retention; target browsers; deployment owner.
 
 ## Suggested order (small, reversible, one at a time)
-A. Tests for approval order, PIN gating and role matrix (no UI change).
+A. Tests for approval order, PIN gating and role matrix (no UI change). DONE for student access and PINs: `supabase/tests/access_rules.sql` (20 checks, rolled back, all passing 5 Dec). Still open: a role-by-role matrix for finance and records.
 B. Shared components + PageHeader/breadcrumbs, applied first to Student access, Request log and Archives.
 C. Audit view upgrade (date, user, module filters; export is logged).
 D. Colour/typography token remap, once the owner approves the palette.
