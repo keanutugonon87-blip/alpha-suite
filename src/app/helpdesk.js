@@ -168,6 +168,7 @@ function navList() {
   if (me().audience !== 'officer') return [];
   return [...document.querySelectorAll('.tabs button[data-t]')].map(b => [b.dataset.t, (b.title || b.textContent || '').trim()]).filter(x => x[0] && x[1]);
 }
+export const guideFor = audience => INDEX.filter(x => x.e.a === 'both' || x.e.a === audience).map(x => x.e.q[0] + '\n' + x.e.t[0]);   // public guide text, for SAILS AI's Policy mode
 function context(audience) {
   const g = INDEX.filter(x => x.e.a === 'both' || x.e.a === audience).map(x => x.e.q[0] + '\n' + x.e.t[0]);
   const nav = navList();
