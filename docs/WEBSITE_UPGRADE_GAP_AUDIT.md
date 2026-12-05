@@ -32,4 +32,4 @@ A. Tests for approval order, PIN gating and role matrix (no UI change). DONE for
 B. Shared components + PageHeader/breadcrumbs, applied first to Student access, Request log and Archives.
 C. Audit view upgrade (date, user, module filters; export is logged).
 D. Colour/typography token remap, once the owner approves the palette.
-E. Staging copy (a Supabase branch) before any schema change.
+E. DONE as a release and rollback guide (`docs/RELEASE_AND_ROLLBACK.md`), no staging project: owner chose no new cost on 6 Dec 2026.
