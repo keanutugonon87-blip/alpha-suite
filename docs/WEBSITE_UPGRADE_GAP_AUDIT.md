@@ -1,0 +1,35 @@
+# Gap audit: "SAILS '28 Complete Website Upgrade Blueprint" vs the live app (5 Dec 2026)
+
+Read-only audit. No code or database changes were made. "Verified" means I read the code or queried the database; "not verified" means I did not open it.
+
+## Already in place (verified)
+- Grouped, collapsible side menu with icons, collapse state remembered, phone bottom bar with "More" (staff.js). Active item uses `aria-current`.
+- Menu shows only tabs the role may use; access is also enforced server-side: 94 tables with RLS, role checks inside the SECURITY DEFINER functions.
+- Student access: Request, then VP Internal, then President, then PIN setup (v80). "Needs me" filter, empty state "Nothing waiting for you", decision actor and time shown, revoke by the President.
+- PINs: `v2_pin_login` and `v2_pin_setup` hash and throttle on the server. No plaintext PIN columns found.
+- Audit logs: 8 log tables (audit_log, v2_admin_log, v2_audit, v2_role_log, v2_login_log, v2_help_log, v2_duty_log, v2_backup_log). No UPDATE or DELETE policy on the five audit tables I checked.
+- Modules the blueprint lists: Today, Approvals, People/Officers/Students, Finance and fund requests, Help Desk, Archives and Documents, Inspection, Request log, System, Accounts, announcements, events, push alerts, monthly pack and statements.
+- Reduced-motion rule, offline queue, English/Cebuano toggle, SAILS AI.
+
+## Gaps (ranked)
+1. **Tests for the blueprint's critical rules.** Only 4 test files (money, draft, markdown, AI modes). Nothing tests the approval order, the PIN-after-approval rule, or role vs forbidden action. Blueprint section 11 asks for exactly these.
+2. **No staging copy.** One Supabase project and one GitHub Pages site. The blueprint requires rehearsal on a non-production copy before schema or security changes.
+3. **Shared components.** Views build their own tables, badges and empty states. No common DataTable (sort, pagination), StatusBadge, PageHeader or ConfirmDialog. Long lists are cut with `slice` (audit view: 200 rows).
+4. **Breadcrumbs and page headers.** Only Documents has breadcrumbs. Modules do not share a title + one-line purpose + primary action header.
+5. **Global header.** No global search; no academic-year indicator. Bell alerts exist but there is no notification centre page with read/unread.
+6. **Audit view.** Filters are 4 categories plus text. No date range, no user or module filter, no export log. Finance, document download and export events were not confirmed as logged (not verified).
+7. **Visual system.** Current tokens are sea blue (`--navy #0c1f5c`, `--sea`, brass). The blueprint asks for navy `#101D35`, gold `#D6AD48`, light workspace `#F3F5F8`, Inter, 8-12 px radius. Close, so a token remap is cheap, but it touches every screen's look.
+8. **Dashboards.** Today and the President Desk have an action queue (`inbox.js`). KPI row per role, recent activity and calendar/agenda on Today were not verified.
+9. **Accessibility.** Nav has labels and focus states; no automated check; dialog focus return not verified; table overflow on phones not verified.
+10. **Account lifecycle.** Blueprint wants suspend/reactivate instead of delete, and an access review at officer turnover. Not verified; no turnover review screen found.
+11. **Roles the blueprint names that the app lacks:** a "committee officer" role. Auditor exists.
+
+## Blueprint section 13 decisions the owner must confirm
+Official logo, motto and brand assets; exact permission boundaries; QR and PIN policy; approval matrix per request type; finance categories and retention; which modules are active vs legacy; data privacy and retention; target browsers; deployment owner.
+
+## Suggested order (small, reversible, one at a time)
+A. Tests for approval order, PIN gating and role matrix (no UI change).
+B. Shared components + PageHeader/breadcrumbs, applied first to Student access, Request log and Archives.
+C. Audit view upgrade (date, user, module filters; export is logged).
+D. Colour/typography token remap, once the owner approves the palette.
+E. Staging copy (a Supabase branch) before any schema change.
