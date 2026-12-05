@@ -36,3 +36,6 @@ E. DONE as a release and rollback guide (`docs/RELEASE_AND_ROLLBACK.md`), no sta
 
 ## Palette update (6 Dec 2026)
 The owner asked for the SAILS crest colours instead of navy. Sampled from `assets/wolf-crest.png` and `sails-wordmark.jpg`: green `#017F20` (wordmark `#007918`), gold `#FED902`, black and white. Applied: deep green `#0A3D1B` for headings and the dark shell, brand green `#017F20` for links and selected items, gold `#FED902` for primary action buttons, warm off-white `#F6F8F2` workspace, green-tinted borders. Dark theme is a dark green. All text pairs checked at 4.5:1 or better. The Timon whale illustration is still blue.
+
+## Design roles (6 Dec 2026)
+Tokens now carry a job: `--brand` (structure, links), `--accent` (the one primary action, gold), `--shell` (deep green top bar and wide-screen side menu, gold hairline, crest on a white ring), `--success` (teal green, cooler than the brand), `--warning` (orange amber, apart from gold), `--danger`. Old names `--ok/--warn/--bad` are aliases. Status tags carry a word and a mark, not colour alone. Not yet done: Timon whale recolour, chart palette, per-screen pass on Treasury and Today.

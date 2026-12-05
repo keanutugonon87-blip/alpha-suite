@@ -648,3 +648,33 @@ html[data-theme=dark] .hd-chip:hover{background:#1c3260}
 .pagehead{margin:2px 2px 12px}.ph-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0 0 2px;padding:0;font-size:.82rem;color:var(--soft)}
 .ph-crumbs li+li::before{content:"›";margin-right:4px}.ph-crumbs li[aria-current]{font-weight:600;color:var(--navy)}
 .ph-title{font-size:clamp(1.25rem,4.5vw,1.65rem);margin:0}.ph-desc{margin:4px 0 0;color:var(--soft);font-size:.95rem;max-width:65ch}
+
+/* ---- SAILS design roles (6 Dec 2026): tokens by job, deep green shell, distinct status colours ----
+   brand = structure and links; accent = the one primary action; success is a cooler green than the brand and warning an orange amber,
+   so neither can be mistaken for "selected" or for the gold button. Status is always shown with a word as well as colour. */
+:root{
+  --brand:#017F20; --brand-d:#0A3D1B; --accent:#FED902; --shell:#0A3D1B; --shell-ink:#fff; --shell-soft:#CFE3D3; --shell-on:rgba(255,255,255,.14);
+  --success:#0A6E5B; --success-bg:#DDF3EE; --warning:#8F4300; --warning-bg:#FFE8D1; --danger:#A63B3B; --danger-bg:#F6E1E1;
+  --ok:var(--success); --ok-bg:var(--success-bg); --warn:var(--warning); --warn-bg:var(--warning-bg); --bad:var(--danger); --bad-bg:var(--danger-bg);
+}
+html[data-theme=dark]{
+  --brand:#6FD38A; --brand-d:#DDF1E0; --accent:#FED902; --shell:#0C2A19; --shell-ink:#fff; --shell-soft:#B9D4BF; --shell-on:rgba(255,255,255,.12);
+  --success:#5FD6C0; --success-bg:#0F3B34; --warning:#FFB366; --warning-bg:#3D2410; --danger:#FF9A92; --danger-bg:#3D1A19;
+  --ok:var(--success); --ok-bg:var(--success-bg); --warn:var(--warning); --warn-bg:var(--warning-bg); --bad:var(--danger); --bad-bg:var(--danger-bg);
+}
+/* top bar: deep green with a gold hairline; the crest sits on a white ring */
+.top{background:var(--shell);color:var(--shell-ink);border-bottom:3px solid var(--accent)}
+.top .t b{color:var(--shell-ink)}.top .t small{color:var(--shell-soft)}
+.top .crest-ring{background:#fff!important;box-shadow:0 0 0 2px var(--accent)!important;padding:3px}.top .crest-ring img{width:100%;height:100%;object-fit:contain}
+.top .btn.ghost{background:transparent;color:var(--shell-ink);border-color:rgba(255,255,255,.35)}.top .btn.ghost:hover{background:var(--shell-on)}
+.top .chip{background:transparent;color:var(--shell-ink);border-color:rgba(255,255,255,.35)}
+.bnav button.on,.tabs button.on{color:var(--brand-d)}.bnav button.on:before{background:var(--accent)}
+/* side menu on wide screens: deep green, light text, gold marker */
+@media(min-width:900px){
+  .tabs{background:var(--shell);border-right:0}
+  .tabs button,.tabs .gh,.tabs .navtoggle{color:var(--shell-soft)}
+  .tabs button:hover,.tabs .gh:hover,.tabs .navtoggle:hover{background:var(--shell-on);color:var(--shell-ink)}
+  .tabs button.on{background:var(--shell-on);color:var(--shell-ink);box-shadow:inset 3px 0 0 var(--accent)}.tabs button.on svg{stroke:var(--accent)}
+  .tabs .badge{box-shadow:0 0 0 2px var(--shell)}
+  .shell.nav-c .tabs .gh{background:rgba(255,255,255,.2)}
+}
