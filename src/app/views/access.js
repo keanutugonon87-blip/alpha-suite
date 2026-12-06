@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, fmtDateTime, toast, modal } from '../core.js';
+import { stages, owner, age, isOld } from '../accessflow.js';
 
 /* Student access: a student reads the rules, scans the QR card the officers gave them, and waits here.
    The SAILS VP Internal approves first, then the SAILS President. The President can also approve directly, decline, or revoke.
@@ -16,12 +17,14 @@ export async function mountAccess(el, ctx) {
     draw();
   }
   const step = (label, name, at, wait) => `<span class="tag ${at ? 'ok' : ''}">${label}: ${at ? `${esc(name)} · ${fmtDateTime(at)}` : wait}</span>`;
+  const MARK = { done: '✓', now: '●', todo: '○', stop: '✕', skip: '–' };
+  const timeline = r => `<ol class="tl" aria-label="Request steps">${stages(r).map(x => `<li class="${x.state}"><span class="mk" aria-hidden="true">${MARK[x.state]}</span><span><b>${esc(x.label)}</b> <small>${x.state === 'done' && x.who ? esc(x.who) + ' · ' : ''}${x.at && x.state !== 'todo' ? fmtDateTime(x.at) : x.state === 'now' ? 'waiting' : x.state === 'skip' ? 'skipped' : x.state === 'stop' ? 'declined' : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span></li>`).join('')}</ol>`;
   function card(r) {
     const can = isPres || me === 'vp_internal';
     const btns = !can || r.grandfathered ? '' : mine(r) ? `<button class="btn gold sm" data-a="ok" data-id="${r.member_id}">${isPres && r.status === 'pending' ? 'Approve directly' : 'Approve'}</button> <button class="btn ghost sm" data-a="no" data-id="${r.member_id}">Decline</button>`
       : isPres && r.status === 'approved' ? `<button class="btn ghost sm" data-a="no" data-id="${r.member_id}">Revoke access</button>` : '';
     return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${esc(r.name)}</b><small>${esc(r.student_no)}${r.section ? ' · ' + esc(r.section) : ''}${r.grandfathered ? '' : ' · asked ' + fmtDateTime(r.requested_at)}</small></div><span class="tag ${ST[r.status][1]}">${r.grandfathered ? 'Active before approvals' : ST[r.status][0]}</span></div>
-      ${r.grandfathered ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="tag ok">Card scanned${r.rules_at ? ' · rules read ' + fmtDateTime(r.rules_at) : ''}</span>${step('VP Internal', r.vpi_name, r.vpi_at, 'not yet')}${r.pres_direct ? `<span class="tag ok">President: ${esc(r.pres_name)} · ${fmtDateTime(r.pres_at)} (directly)</span>` : step('President', r.pres_name, r.pres_at, 'not yet')}</div>`}
+      ${r.grandfathered ? '' : `${timeline(r)}${owner(r) ? `<p class="muted" style="margin:8px 0 0">Waiting ${esc(age(r.requested_at))}${isOld(r) ? ' · <b style="color:var(--warn)">over 3 days</b>' : ''} · next: <b>${esc(owner(r))}</b></p>` : ''}`}
       ${r.status === 'denied' ? `<p style="margin:8px 0 0"><b>Declined by ${esc(r.denied_by_name || '')}:</b> ${esc(r.deny_note || '')}</p>` : ''}
       ${btns ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">${btns}</div>` : ''}</div>`;
   }

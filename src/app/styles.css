@@ -678,3 +678,9 @@ html[data-theme=dark]{
   .tabs .badge{box-shadow:0 0 0 2px var(--shell)}
   .shell.nav-c .tabs .gh{background:rgba(255,255,255,.2)}
 }
+
+/* Student access: step timeline on reviewer cards */
+.tl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.tl li{display:flex;gap:10px;align-items:flex-start;font-size:.9rem}
+.tl .mk{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.78rem;font-weight:700;border:2px solid var(--line);color:var(--soft);background:var(--card)}
+.tl li.done .mk{background:var(--success);border-color:var(--success);color:#fff}.tl li.now .mk{border-color:var(--accent);background:var(--accent);color:var(--navy)}
+.tl li.stop .mk{background:var(--danger);border-color:var(--danger);color:#fff}.tl li.skip .mk{border-style:dashed}.tl small{color:var(--soft)}
