@@ -32,7 +32,7 @@ function buildSheet(wb, spec, imgs, meta) {
   [1, 2, 3].forEach(r => { for (let c = 1; c <= n; c++) ws.getCell(r, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: r === 3 ? BRASS : NAVY } }; });
   const t = ws.getCell('A1'); t.value = '\u00A0'.repeat(13) + title; t.font = { name: 'Cambria', size: 20, bold: true, color: { argb: 'FFFFFFFF' } }; t.alignment = { vertical: 'middle', horizontal: 'left' };   // spaces, not indent: some viewers ignore indent on a merged cell and the badge then covers the title
   const s = ws.getCell('A2'); const sub = String(subtitle || '').replace(/^BSMT 1-Alpha\s*·?\s*/, '').replace(/Alpha Watch/g, 'Violation Watch');
-  s.value = '\u00A0'.repeat(22) + (sub ? 'SAILS ’28 · ' + sub : 'SAILS ’28 · Seekers of Love Adventure Inspired by the Love of the Sea'); s.font = { name: 'Calibri', size: 11, color: { argb: 'FFDFF1F8' } }; s.alignment = { vertical: 'top', horizontal: 'left' };
+  s.value = '\u00A0'.repeat(22) + (sub ? 'SAILS ’28 · ' + sub : 'SAILS ’28 · Seekers of Love Adventure Inspired by the Love of the Sea'); s.font = { name: 'Calibri', size: 11, color: { argb: 'FFE7F1E2' } }; s.alignment = { vertical: 'top', horizontal: 'left' };
   rowH(ws, 1, 40); rowH(ws, 2, 26); rowH(ws, 3, 5);
   ws.addImage(wb.addImage({ base64: imgs.badge, extension: 'png' }), { tl: { col: 0.12, row: 0.1 }, ext: { width: 62, height: 62 }, editAs: 'oneCell' });
 

@@ -39,3 +39,5 @@ The owner asked for the SAILS crest colours instead of navy. Sampled from `asset
 
 ## Design roles (6 Dec 2026)
 Tokens now carry a job: `--brand` (structure, links), `--accent` (the one primary action, gold), `--shell` (deep green top bar and wide-screen side menu, gold hairline, crest on a white ring), `--success` (teal green, cooler than the brand), `--warning` (orange amber, apart from gold), `--danger`. Old names `--ok/--warn/--bad` are aliases. Status tags carry a word and a mark, not colour alone. Not yet done: Timon whale recolour, chart palette, per-screen pass on Treasury and Today.
+
+Update: the Timon whale is now mint-teal (`#2DB48F`) with a deep green captain cap, in the helper, the button and the inline avatar icons. The 8-week collected/spent chart uses the brand green (`var(--brand)`, so it stays visible in dark) and a deeper gold; the emblem on the public pages, the receipt cards, the browser theme colour and the Excel export header were moved off blue. Still open: a per-screen check of Treasury and Today with real data.
