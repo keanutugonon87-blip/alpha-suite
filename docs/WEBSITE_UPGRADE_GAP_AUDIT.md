@@ -88,3 +88,18 @@ Built now (`src/app/fundtrail.js`, 12 tests; `src/app/views/requests.js`):
 - `v2_log_export(what, rows)`: writes an "export" line to the admin log; staff only.
 
 Supporting documents (done in the screen, database step v97 PROPOSED, not applied): up to 5 photos per request, stored small inside the request like receipts. `supabase/v97_request_attachments.sql` adds `attachments` and `attachment_count`, accepts only JPEG, PNG or WebP photos under a size limit, and the shared audit trigger now keeps only the number of attachments, never the pictures (rolled-back trial passed). Photos can only be changed while a request is a draft or returned. The list screen never loads the photos; they load when a request is opened. Until v97 is applied the screen simply hides the photo button.
+
+## Section 6.6 Help Desk tickets: frontend DONE, database step v98 PROPOSED (not applied)
+
+The existing Help Desk (Timon, the built-in Q&A) and its question log stay as they are. What was missing was a way for a student to open a real request and follow the answer.
+
+Built now (`src/app/tickets.js`, 12 tests; `src/app/views/tickets.js`; student screens in `src/app/views/public.js`):
+- **Student**: Records tab → "Ask for help" (category, subject, description, optional photo; English and Bisaya) and "My help tickets" with status, the thread, reply and reopen. A ticket waiting for the student shows "need your reply".
+- **Officers**: new **Tickets** tab (Admin group; Secretary, VP Internal, Treasurer, President). Queue sorted by who must act (mine first, oldest wait first, waiting next, resolved last), overdue flag after 3 days, filters by status, kind and search. Ticket pop-up: thread, reply with "mark it In progress / Waiting for student", photo, take it myself, hand to another officer who handles that kind, resolve with a note the student sees.
+- Who handles what: Access or PIN → VP Internal, Secretary; Payments and receipts → Treasurer; Records and documents → Secretary; Attendance or discipline → VP Internal; Website problem and Something else → Secretary, VP Internal. The President sees all. The same list is in `v2_ticket_roles` (SQL) and `tickets.js`; change both together.
+- The officers' inbox "Needs you" counts tickets waiting for an answer.
+- The queue never loads photos; a photo loads only when a ticket is opened.
+- Until v98 is run: the student button still shows and explains that tickets are not switched on; the officers' tab says to run v98; the inbox shows nothing.
+
+`supabase/v98_help_desk_tickets.sql` (rolled-back trial passed on the live database, nothing applied): tickets and messages tables; officers read only their own categories through row-level security; students and officers write only through checked functions; messages cannot be edited or deleted; a student has at most 5 unresolved tickets and 3 new tickets a day; photos are JPEG/PNG/WebP up to about 450 KB and are left out of the audit trail; a ticket resolved more than 14 days ago cannot be reopened by reply. Undo block at the bottom of the file.
+Trial result: treasurer saw 1 ticket, secretary 2, VP Internal 1, President 3; an anonymous visitor and another student could not read or answer someone else's ticket; direct inserts, updates and message deletes were refused; reopening after resolve worked; deleting a ticket removed its messages.

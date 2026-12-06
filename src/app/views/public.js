@@ -1,4 +1,5 @@
-import { FUNDS, fundLabel, sb, db, esc, peso, fmtDate, onSync, skeleton, modal, initials, dayLabel, share, toast, printHTML, letterhead } from '../core.js';
+import { FUNDS, fundLabel, sb, db, esc, peso, fmtDate, fmtDateTime, onSync, skeleton, modal, initials, dayLabel, share, toast, printHTML, letterhead, resizeImage, blobToDataUrl } from '../core.js';
+import { CATEGORIES, LIMITS, catLabel as tkCat, studentStatusLabel, statusTone, handlerNames, studentCounts, checkNew, checkReply, notReady as ticketsNotReady } from '../tickets.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { getTheme, setTheme, getTextSize, setTextSize } from '../display.js';
 import { showOfficerProfile } from '../profile.js';
@@ -291,6 +292,59 @@ export async function renderPublic(root) {
       };
     });
   }
+  /* Help tickets: ask the officers for help and follow the answer. Needs the v98 SQL (the button still shows; it explains if it is not ready). */
+  const lang = () => (getLang() === 'ceb' ? 'ceb' : 'en');
+  const pic = (src, alt) => (src ? `<img class="tk-pic" src="${src}" alt="${esc(alt)}">` : '');
+  function askHelp() {
+    modal(`<h3>${LL('Ask for help', 'Mangayo og tabang')}</h3><p class="muted" style="margin:0 0 8px">${LL('Tell the officers what is wrong. Only you and the officers who handle it can read your ticket.', 'Isulti sa mga officer unsay problema. Ikaw ra ug ang mga officer nga mo-atiman niini ang makabasa sa imong ticket.')}</p>
+      <label for="tk-c">${LL('What is it about?', 'Mahitungod sa unsa?')}</label><select id="tk-c">${CATEGORIES.map(c => `<option value="${c.id}">${esc(lang() === 'ceb' ? c.ceb : c.en)}</option>`).join('')}</select>
+      <small id="tk-h" class="muted"></small>
+      <label for="tk-s">${LL('Subject', 'Ulohan')}</label><input id="tk-s" maxlength="${LIMITS.subject[1]}" placeholder="${esc(LL('e.g. My payment is not showing', 'pananglitan: Wala makita ang akong bayad'))}">
+      <label for="tk-b">${LL('Describe the problem', 'Ihulagway ang problema')}</label><textarea id="tk-b" rows="4" maxlength="${LIMITS.body[1]}"></textarea>
+      <input type="file" id="tk-f" accept="image/*" hidden><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn ghost sm" id="tk-p" type="button">${LL('+ Add a photo', '+ Dugangi og litrato')}</button><small id="tk-pn" class="muted"></small></div>
+      <p id="tk-er" class="err" role="alert" style="margin:6px 0 0"></p>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="tk-go" style="flex:1">${LL('Send ticket', 'Ipadala ang ticket')}</button><button class="btn ghost" id="tk-x">${t('cancel')}</button></div>`, (el, close) => {
+      let photo = null; const er = el.querySelector('#tk-er'), sel = el.querySelector('#tk-c');
+      const hint = () => { const c = CATEGORIES.find(k => k.id === sel.value); el.querySelector('#tk-h').textContent = `${lang() === 'ceb' ? c.hintCeb : c.hintEn} · ${LL('Answered by', 'Motubag')}: ${handlerNames(c.id, lang())}`; };
+      sel.onchange = hint; hint();
+      el.querySelector('#tk-x').onclick = close;
+      el.querySelector('#tk-p').onclick = () => el.querySelector('#tk-f').click();
+      el.querySelector('#tk-f').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await blobToDataUrl(await resizeImage(f, 1000, 0.6)); el.querySelector('#tk-pn').textContent = LL('Photo ready', 'Andam na ang litrato'); er.textContent = ''; } catch { photo = null; er.textContent = LL('That picture could not be read.', 'Dili mabasa kana nga litrato.'); } };
+      el.querySelector('#tk-go').onclick = async e => {
+        const v = { category: sel.value, subject: el.querySelector('#tk-s').value, body: el.querySelector('#tk-b').value }, bad = checkNew(v); if (bad) { er.textContent = bad; return; }
+        e.target.disabled = true; er.textContent = '';
+        try { const { error } = await sb.rpc('v2_ticket_open', { p_category: v.category, p_subject: v.subject.trim(), p_body: v.body.trim(), p_image: photo, p_token: tok() }); if (error) throw error; close(); toast(LL('Ticket sent. The officers will answer here.', 'Napadala na ang ticket. Motubag ang mga officer dinhi.')); await load(); }
+        catch (x) { e.target.disabled = false; er.textContent = ticketsNotReady(x) ? LL('Help tickets are not switched on yet. Ask the Mayor.', 'Wala pa ma-on ang help tickets. Pangayo sa Mayor.') : x.message; }
+      };
+    });
+  }
+  async function ticketThread(id) {
+    let d; try { const r = await sb.rpc('v2_ticket_thread', { p_id: id, p_token: tok() }); if (r.error) throw r.error; d = r.data; } catch (x) { return toast(x.message, true); }
+    const tk = d.ticket, msgs = d.messages || [];
+    modal(`<h3 style="margin:0 0 2px">${esc(tk.subject)}</h3><p class="muted" style="margin:0 0 8px">${esc(tk.ticket_no || '')} · ${esc(tkCat(tk.category, lang()))} · ${esc(fmtDateTime(tk.created_at))}</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="tag ${statusTone(tk.status)}">${esc(studentStatusLabel(tk.status, lang()))}</span>${tk.assigned_name ? `<span class="tag">${LL('With', 'Kang')} ${esc(tk.assigned_name)}</span>` : ''}</div>
+      ${tk.status === 'waiting' ? `<div class="alertbar" style="margin-bottom:8px"><span>${LL('The officers asked you something. Please reply below.', 'Naay gipangutana ang mga officer. Palihog tubaga sa ubos.')}</span></div>` : ''}
+      <div class="tk-thread" id="th"><div class="tk-msg"><b>${LL('You', 'Ikaw')}</b><span>${esc(tk.body)}</span>${pic(tk.photo, LL('Your photo', 'Imong litrato'))}</div>
+        ${msgs.map(m => `<div class="tk-msg ${m.author === 'staff' ? 'staff' : ''}"><b>${m.author === 'staff' ? esc(m.author_name || LL('Officer', 'Officer')) : LL('You', 'Ikaw')} <small>${esc(fmtDateTime(m.created_at))}</small></b>${m.body ? `<span>${esc(m.body)}</span>` : ''}${pic(m.photo, LL('Photo', 'Litrato'))}</div>`).join('')}</div>
+      <label for="tr-b" style="margin-top:10px">${tk.status === 'resolved' ? LL('Not solved? Reply to reopen it', 'Wala pa nasulbad? Tubaga aron maablihan pag-usab') : LL('Your reply', 'Imong tubag')}</label><textarea id="tr-b" rows="3" maxlength="${LIMITS.reply}"></textarea>
+      <input type="file" id="tr-f" accept="image/*" hidden><small id="tr-pn" class="muted"></small><p id="tr-er" class="err" role="alert" style="margin:6px 0 0"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn gold" id="tr-go" style="flex:1">${LL('Send reply', 'Ipadala ang tubag')}</button><button class="btn ghost sm" id="tr-p" type="button">${LL('+ Photo', '+ Litrato')}</button><button class="btn ghost" id="tr-x">${LL('Close', 'Sirado')}</button></div>`, (el, close) => {
+      let photo = null; const er = el.querySelector('#tr-er'), th = el.querySelector('#th'); th.scrollTop = th.scrollHeight;
+      el.querySelector('#tr-x').onclick = close; el.querySelector('#tr-p').onclick = () => el.querySelector('#tr-f').click();
+      el.querySelector('#tr-f').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await blobToDataUrl(await resizeImage(f, 1000, 0.6)); el.querySelector('#tr-pn').textContent = LL('Photo ready', 'Andam na ang litrato'); } catch { photo = null; er.textContent = LL('That picture could not be read.', 'Dili mabasa kana nga litrato.'); } };
+      el.querySelector('#tr-go').onclick = async e => {
+        const body = el.querySelector('#tr-b').value, bad = checkReply(body, !!photo); if (bad) { er.textContent = bad; return; }
+        e.target.disabled = true; er.textContent = '';
+        try { const { error } = await sb.rpc('v2_ticket_reply', { p_id: id, p_body: body.trim(), p_image: photo, p_token: tok() }); if (error) throw error; close(); toast(LL('Reply sent', 'Napadala na ang tubag')); await load(); }
+        catch (x) { e.target.disabled = false; er.textContent = x.message; }
+      };
+    });
+  }
+  const ticketList = () => {
+    const list = data.tix || [], c = studentCounts(list);
+    return `<h3 style="margin:16px 2px 8px">${LL('My help tickets', 'Akong mga help ticket')}${c.needsYou ? ` <span class="tag warn">${c.needsYou} ${LL('need your reply', 'kinahanglan imong tubag')}</span>` : ''}</h3>
+      <div class="card">${list.length ? list.map(r => `<button class="row" data-tk="${esc(r.id)}" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;font:inherit;color:inherit"><div class="m"><b>${esc(r.subject)}</b><small>${esc(r.ticket_no || '')} · ${esc(tkCat(r.category, lang()))} · ${fmtDate(r.updated_at || r.created_at)}</small></div><span class="tag ${statusTone(r.status)}">${esc(studentStatusLabel(r.status, lang()))}</span></button>`).join('') : `<p class="empty">${LL('No tickets yet. Use “Ask for help” if something is wrong.', 'Wala pay ticket. Gamita ang “Ask for help” kung naay problema.')}</p>`}</div>`;
+  };
   /* FAQ: questions the SAILS Secretary keeps up to date; tap one to open its answer */
   function faqView() {
     const items = data.faq || [];
@@ -306,7 +360,8 @@ export async function renderPublic(root) {
     const st = { open: ['warn', t('reqOpen')], granted: ['ok', t('reqGranted')], declined: ['bad', t('reqDeclined')] };
     return `<p class="muted" style="margin:0 2px 8px">${t('archiveNote')}</p>
       <div class="card">${CATS.map(row).join('')}</div>
-      ${ask ? `<button class="btn gold" id="rq-new" style="width:100%;margin:10px 0 6px">${t('askRecord')}</button><button class="btn ghost" id="rq-fund" style="width:100%;margin:0 0 6px">${LL('Request fund transparency', 'Mangayo og pondo transparency')}</button><button class="btn ghost" id="rq-rcpt" style="width:100%;margin:0 0 10px">${t('askReceipt')}</button>` : `<p class="muted" style="margin:10px 2px">${t('signInToAsk')}</p>`}
+      ${ask ? `<button class="btn gold" id="rq-new" style="width:100%;margin:10px 0 6px">${t('askRecord')}</button><button class="btn ghost" id="rq-fund" style="width:100%;margin:0 0 6px">${LL('Request fund transparency', 'Mangayo og pondo transparency')}</button><button class="btn ghost" id="rq-rcpt" style="width:100%;margin:0 0 6px">${t('askReceipt')}</button><button class="btn ghost" id="tk-new" style="width:100%;margin:0 0 10px">🎫 ${LL('Ask for help', 'Mangayo og tabang')}</button>` : `<p class="muted" style="margin:10px 2px">${t('signInToAsk')}</p>`}
+      ${ask ? ticketList() : ''}
       ${(data.fund || []).length ? `<h3 style="margin:16px 2px 8px">${LL('My fund transparency requests', 'Akong mga hangyo sa pondo')}</h3><div class="card">${data.fund.map(r => { const done = ['granted', 'declined'].includes(r.status), tg = done ? [r.status === 'granted' ? 'ok' : 'bad', r.status === 'granted' ? t('reqGranted') : t('reqDeclined')] : ['warn', r.status === 'review' ? LL('with the Auditor', 'gi-verify sa Auditor') : t('reqOpen')];
         return `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="m"><b>${esc(r.title)}</b><small>${fmtDate(r.created_at)}</small></div><span class="tag ${tg[0]}">${tg[1]}</span></div>${done && r.answer_note ? `<p style="margin:6px 0 0;white-space:pre-wrap">${esc(r.answer_note)}</p><small class="muted">${LL('Answered by', 'Gitubag ni')} ${esc(r.answered_by_name || '')} · ${LL('verified by', 'gi-verify ni')} ${esc(r.audited_by_name || '')}<br>${LL('Witnessed by', 'Mga saksi')}: ${[r.sec_witness_name && `${esc(r.sec_witness_name)} (Secretary)`, r.vpi_witness_name && `${esc(r.vpi_witness_name)} (VP Internal)`].filter(Boolean).join(', ') || LL('waiting for witnesses', 'naghulat og saksi')}</small>` : ''}</div>`; }).join('')}</div>` : ''}
       ${mine.length ? `<h3 style="margin:16px 2px 8px">${t('myRequests')}</h3><div class="card">${mine.map(r => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="m"><b>${esc(r.title)}</b><small>${fmtDate(r.created_at)}${r.status === 'open' ? ` · ${age(r.created_at)} ${t('daysAgo')}` : ''}</small></div><span class="tag ${st[r.status][0]}">${st[r.status][1]}</span></div>${r.answer_note ? `<p style="margin:6px 0 0">${esc(r.answer_note)}</p>` : ''}</div>`).join('')}</div>` : ''}`;
@@ -434,14 +489,16 @@ export async function renderPublic(root) {
     m.querySelector('#rq-fund')?.addEventListener('click', () => askFund());
     m.querySelector('#rq-rcpt')?.addEventListener('click', () => askRecord('', 'Receipt for the ₱… I paid on …', 'treasurer'));
     m.querySelector('#rq-fix')?.addEventListener('click', () => askRecord(t('prvFixTitle')));
+    m.querySelector('#tk-new')?.addEventListener('click', () => askHelp());
+    m.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => ticketThread(b.dataset.tk));
     m.querySelectorAll('[data-o]').forEach(b => b.onclick = () => showOfficerProfile(officers[+b.dataset.o]));
   }
   async function load() {
     try {
       const opt = p => db(p).catch(() => []);
-      const [o, tr, ann, docs0, mine, faq, coa, fund, arch] = await Promise.all([db(sb.rpc('v2_public_officers')), db(sb.rpc('v2_public_treasury')), opt(sb.rpc('v2_public_announcements')), opt(sb.rpc('v2_public_documents')), opt(sb.rpc('v2_my_record_requests', { p_token: tok() })), opt(sb.rpc('v2_public_faq')), opt(sb.rpc('v2_public_coa')), opt(sb.rpc('v2_my_fund_requests', { p_token: tok() })), opt(sb.rpc('v2_public_archive'))]);
+      const [o, tr, ann, docs0, mine, faq, coa, fund, arch, tix] = await Promise.all([db(sb.rpc('v2_public_officers')), db(sb.rpc('v2_public_treasury')), opt(sb.rpc('v2_public_announcements')), opt(sb.rpc('v2_public_documents')), opt(sb.rpc('v2_my_record_requests', { p_token: tok() })), opt(sb.rpc('v2_public_faq')), opt(sb.rpc('v2_public_coa')), opt(sb.rpc('v2_my_fund_requests', { p_token: tok() })), opt(sb.rpc('v2_public_archive')), opt(sb.rpc('v2_my_tickets', { p_token: tok() }))]);
       const docs = [...(Array.isArray(arch) ? arch : []), ...(Array.isArray(docs0) ? docs0 : [])].sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));   // docs stay empty until the v30 SQL is run
-      const first = !data; data = { off: o, tre: tr, ann, docs, mine: Array.isArray(mine) ? mine : [], faq: Array.isArray(faq) ? faq : [], coa: Array.isArray(coa) ? coa : [], fund: Array.isArray(fund) ? fund : [] }; announceNew(ann); if (first) pstate = await pushState(); if (first || (tab !== 'learn' && tab !== 'me')) paint();
+      const first = !data; data = { off: o, tre: tr, ann, docs, mine: Array.isArray(mine) ? mine : [], faq: Array.isArray(faq) ? faq : [], coa: Array.isArray(coa) ? coa : [], fund: Array.isArray(fund) ? fund : [], tix: Array.isArray(tix) ? tix : [] }; announceNew(ann); if (first) pstate = await pushState(); if (first || (tab !== 'learn' && tab !== 'me')) paint();
     } catch (e) {
       if (!data) {   // no connection: still show the student's own saved status, if this phone has one
         m.innerHTML = `<div class="card pad"><b>Couldn't load the class page.</b><p class="muted">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div><div id="offme"></div>`;
