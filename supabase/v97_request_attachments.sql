@@ -1,4 +1,4 @@
--- v97: supporting documents (photos of quotations, price lists, letters) on a fund budget request.
+-- v97 (APPLIED live 7 Dec 2026): supporting documents (photos of quotations, price lists, letters) on a fund budget request.
 -- Photos are stored small, inside the request row, the same way receipts are stored on expenses.
 -- They can only be added or removed while the request is a draft or has been returned (the existing row rule already says so);
 -- once it is sent to the President they are locked together with the rest of the request.
