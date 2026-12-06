@@ -72,3 +72,19 @@ New **Calendar** tab for every officer role (Overview group, after Today): `src/
 - Dates are always Philippine time, whatever the phone's time zone is.
 - If one source cannot load, the others still show with a notice.
 - Not covered: committee filter and participation instructions (no such fields exist in the database), and recurring duties (those stay on the Today tab).
+
+## Section 6.5 Finance & Fund Requests: frontend DONE, database step v96 PROPOSED (not applied)
+
+What already met the blueprint (checked, not changed): purpose, category, fund, activity date and itemised amount on the form; signatures at every step; only the President approves and never the one who prepared it; approved requests cannot be edited (database rule); every change is written to the audit trail; liquidation report with audit checks.
+
+Built now (`src/app/fundtrail.js`, 12 tests; `src/app/views/requests.js`):
+- **Four amounts kept apart**: Requested, Approved, Released, Liquidated (plus cash returned and "released but not accounted for"). A strip at the top of every approved or filed request, the full list in the print copy. Released shows "not tracked yet" (never 0) until v96 is applied. Liquidated counts only after the President approves the liquidation report.
+- **Review queue**: each row now shows who prepared it, who it is waiting for and for how many days (Philippine calendar days). Mine first, then longest waiting; finished requests last.
+- **Required fields before sending**: purpose, activity date, at least one item with quantity and cost. Drafts can still be partial.
+- **Export CSV** for the SAILS Treasurer, Auditor, Secretary and the President: one row per request with all four amounts, stage, days waiting and Philippine dates. Untracked amounts stay empty. Each export is logged once v96 is applied.
+
+`supabase/v96_fund_release_and_export_log.sql` (rolled-back trial passed, NOT applied):
+- `v2_fbr_releases`: append-only list of cash hand-overs. Only the SAILS Treasurer records one, only on an approved or filed request, never more than the approved total in all. Rows cannot be edited or deleted. Staff can read; visitors cannot. A request with released cash can no longer be deleted.
+- `v2_log_export(what, rows)`: writes an "export" line to the admin log; staff only.
+
+Still open for 6.5: supporting documents (photos of quotations) on a request. Needs a decision: store small images in the request row like receipts (simple, but the audit trail must then skip them) or use Supabase Storage (new bucket and rules).

@@ -707,3 +707,10 @@ html[data-theme=dark]{
 .cal-dl dt{font-weight:700;color:var(--soft);font-size:.82rem}.cal-dl dd{margin:0}
 @media (max-width:420px){.cal-cell{min-height:40px}.cal-cell .n{font-size:.78rem}}
 html[data-theme=dark] .s-event{background:#5ED1AF}html[data-theme=dark] .s-directive{background:#F0A25A}html[data-theme=dark] .s-duty{background:#E5BE00}
+
+/* Fund request money trail strip */
+.trailbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:0 0 10px}
+.trailbar>div{background:var(--sky);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.trailbar small{display:block;color:var(--soft);font-size:.72rem;font-weight:700}
+.trailbar b{font-size:.95rem}
+@media (max-width:480px){.trailbar{grid-template-columns:repeat(2,minmax(0,1fr))}}

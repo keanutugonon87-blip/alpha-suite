@@ -1,4 +1,5 @@
-import { sb, db, watch, esc, peso, fmtDate, fmtDateTime, toast, modal, skeleton, confirmDialog, printHTML, letterhead, FUNDS, fundLabel, ROLE_LABEL } from '../core.js';
+import { sb, db, watch, esc, peso, fmtDate, fmtDateTime, toast, modal, skeleton, confirmDialog, printHTML, letterhead, FUNDS, fundLabel, ROLE_LABEL, downloadCSV, todayISO } from '../core.js';
+import { amounts, stage, daysWaiting, waitText, sortQueue, exportRows, EXPORT_COLUMNS, missingForSend } from '../fundtrail.js';
 
 /* Fund Budget Requests.
    Treasurer fills in the form and signs, then sends it to the President (Mayor).
@@ -25,33 +26,65 @@ function sigPad(box) {
 
 export async function mountRequests(el, ctx) {
   const isTre = ctx.can('treasurer'), isMayor = ctx.can('mayor'), canFile = ctx.can('secretary', 'mayor');
-  let reqs = [], liqs = [], balances = {}, only = 'all';
+  const role = ctx.profile.role, canExport = ['treasurer', 'auditor', 'secretary'].includes(role) || (role === 'mayor' && ctx.mode === 'pres');
+  let reqs = [], liqs = [], releases = null, balances = {}, only = 'all';   // releases stays null until the v96 SQL is run: "not tracked yet", never 0
 
   async function load() {
     try { reqs = await db(sb.from('v2_budget_requests').select('*').order('created_at', { ascending: false })); }
     catch (e) { el.innerHTML = `<div class="card pad"><p class="empty">${esc(needV24(e))}</p></div>`; return; }
     liqs = await db(sb.from('v2_liquidations').select('*')).catch(() => []);   // empty until the v25 SQL is run
+    releases = await db(sb.from('v2_fbr_releases').select('*').order('created_at')).catch(() => null);   // null until the v96 SQL is run
     const ent = await db(sb.from('v2_entries').select('kind,amount,fund,status').eq('status', 'approved')).catch(() => []);
     balances = {}; ent.forEach(e => { const k = e.fund || ''; balances[k] = (balances[k] || 0) + (e.kind === 'collection' ? +e.amount : -e.amount); });
     draw();
   }
   const liqOf = r => liqs.find(l => l.request_id === r.id);
+  const relOf = r => (releases ? releases.filter(x => x.request_id === r.id) : null);
+  const amt = r => amounts(r, liqOf(r), relOf(r));
   const LIQ = { draft: ['Liquidation in progress', ''], submitted: ['Liquidation: waiting for the President', 'warn'], returned: ['Liquidation returned', 'bad'], approved: ['Liquidation: waiting for the SAILS Auditor', 'warn'], audited: ['Liquidation: audited, to be filed', 'ok'], filed: ['Liquidation filed', 'ok'] };
   const mine = r => (isTre && ['draft', 'returned'].includes(r.status)) || (isMayor && r.status === 'submitted') || (canFile && r.status === 'approved')
     || (['approved', 'filed'].includes(r.status) && (() => { const l = liqOf(r); return (isTre && (!l || ['draft', 'returned'].includes(l.status))) || (isMayor && l?.status === 'submitted') || (ctx.can('auditor') && l?.status === 'approved') || (canFile && l?.status === 'audited'); })());
 
   function draw() {
-    const todo = reqs.filter(mine), shown = reqs.filter(r => only === 'all' || (only === 'todo' ? mine(r) : r.status === only));
-    el.innerHTML = `<div class="bar">${isTre ? '<button class="btn gold" id="nr">+ New budget request</button>' : ''}
+    const todo = reqs.filter(mine), shown = sortQueue(reqs.filter(r => only === 'all' || (only === 'todo' ? mine(r) : r.status === only)).map(r => ({ req: r, liq: liqOf(r) })), x => mine(x.req)).map(x => x.req);
+    el.innerHTML = `<div class="bar">${isTre ? '<button class="btn gold" id="nr">+ New budget request</button>' : ''}${canExport && reqs.length ? '<button class="btn ghost" id="ex">Export CSV</button>' : ''}
       <select id="fl" style="width:auto"><option value="all">All requests</option><option value="todo">Needs me (${todo.length})</option>${Object.entries(STATUS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
       <p class="muted" style="margin:0 0 10px">The SAILS Treasurer fills in the request and signs. The President approves. The SAILS Secretary files it. Approved requests can be linked to expenses in Treasury.</p>
       <div class="card">${shown.map(r => { const [l, c] = STATUS[r.status];
         const lq = liqOf(r), ls = ['approved', 'filed'].includes(r.status) ? (LIQ[lq?.status] || ['Needs a liquidation report', 'bad']) : null;
-        return `<div class="row" data-r="${r.id}" style="cursor:pointer"><div class="m"><b>${esc(r.title)} <span class="tag ${c}">${l}</span>${ls ? ` <span class="tag ${ls[1]}">${ls[0]}</span>` : ''}</b><small>${esc(r.req_no)} · ${esc(fundLabel(r.fund))} · ${esc(r.category)}${r.activity_date ? ' · ' + fmtDate(r.activity_date) : ''}</small></div>
+        return `<div class="row" data-r="${r.id}" style="cursor:pointer"><div class="m"><b>${esc(r.title)} <span class="tag ${c}">${l}</span>${ls ? ` <span class="tag ${ls[1]}">${ls[0]}</span>` : ''}</b><small>${esc(r.req_no)} · ${esc(fundLabel(r.fund))} · ${esc(r.category)}${r.activity_date ? ' · ' + fmtDate(r.activity_date) : ''}</small>
+            <small style="display:block">${r.prepared_by_name ? 'From ' + esc(r.prepared_by_name) + ' · ' : ''}${(() => { const st = stage(r, lq); return st.done ? 'Complete' : `Waiting for ${esc(st.owner)} · ${esc(waitText(daysWaiting(st.since), false)) || 'new'}`; })()}</small></div>
           <div style="text-align:right"><b>${peso(r.total)}</b>${mine(r) ? '<small class="muted" style="display:block">your turn</small>' : ''}</div></div>`; }).join('') || '<p class="empty">No requests here.</p>'}</div>`;
     el.querySelector('#fl').value = only; el.querySelector('#fl').onchange = e => { only = e.target.value; draw(); };
     el.querySelector('#nr')?.addEventListener('click', () => form(null));
+    el.querySelector('#ex')?.addEventListener('click', exportCsv);
     el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => view(reqs.find(r => r.id === b.dataset.r)));
+  }
+
+  /* ---- export for the finance roles: one row per request, four amounts kept apart; every export is logged ---- */
+  async function exportCsv() {
+    const rows = exportRows(reqs, liqs, releases, fundLabel);
+    let logged = true;
+    try { await db(sb.rpc('v2_log_export', { p_what: 'Fund budget requests', p_rows: rows.length })); }
+    catch (e) { if (/function|schema cache|could not find/i.test(e.message || '')) logged = false; else { toast(e.message, true); return; } }
+    downloadCSV(`fund-budget-requests-${todayISO()}.csv`, EXPORT_COLUMNS.map(([label, get]) => ({ label, get })), rows);
+    toast(logged ? `Exported ${rows.length} request${rows.length === 1 ? '' : 's'}` : `Exported ${rows.length}. Export logging starts once the v96 SQL is run.`);
+  }
+
+  /* ---- released cash (SAILS Treasurer): one entry per hand-over, never edited or deleted ---- */
+  function release(r) {
+    const a = amt(r);
+    modal(`<h3>Record released cash</h3><p class="muted" style="margin:0 0 6px">${esc(r.req_no)} · ${esc(r.title)}</p>
+      <div class="card pad" style="margin-bottom:8px">Approved ${peso(a.approved)} · Released so far ${peso(a.released)} · <b>Left to release ${peso(a.toRelease)}</b></div>
+      <label>Amount handed out (₱)</label><input id="ra" type="number" min="0.01" max="${a.toRelease}" step="0.01" inputmode="decimal" value="${a.toRelease}">
+      <label>Note (who received it, for what)</label><input id="rn" maxlength="300" placeholder="For example: to the Sports Fest committee head">
+      <p class="muted" style="margin:8px 0 0">An entry cannot be changed or deleted later. If one is wrong, add a note in a new entry.</p>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" id="go" style="flex:2">Record release</button><button class="btn ghost" id="cx">Cancel</button></div><div class="err" id="er"></div>`, (m, close) => {
+      m.querySelector('#cx').onclick = close;
+      m.querySelector('#go').onclick = async () => { const v = +m.querySelector('#ra').value; m.querySelector('#go').disabled = true;
+        try { if (!(v > 0)) throw new Error('Enter an amount above zero'); await db(sb.rpc('v2_fbr_release', { p_id: r.id, p_amount: v, p_note: m.querySelector('#rn').value })); toast('Release recorded'); close(); load(); }
+        catch (x) { m.querySelector('#er').textContent = /function|schema cache|could not find/i.test(x.message) ? 'Run the v96 SQL in Supabase first (supabase/v96_fund_release_and_export_log.sql).' : x.message; m.querySelector('#go').disabled = false; } };
+    });
   }
 
   /* ---- the form (Treasurer) ---- */
@@ -62,8 +95,8 @@ export async function mountRequests(el, ctx) {
       <label>Category</label><select name="c">${CATS.map(c => `<option${r?.category === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
       <label>Fund to charge</label><select name="f">${FUNDS.map(f => `<option value="${f.k}"${r?.fund === f.k ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>
       <p class="muted" id="bal" style="margin:4px 0"></p>
-      <label>Date of the activity</label><input name="d" type="date" value="${r?.activity_date || ''}">
-      <label>Purpose and why it is needed</label><textarea name="p" rows="3" maxlength="1000">${esc(r?.purpose || '')}</textarea>
+      <label>Date of the activity <small class="muted">(needed to send)</small></label><input name="d" type="date" value="${r?.activity_date || ''}">
+      <label>Purpose and why it is needed <small class="muted">(needed to send)</small></label><textarea name="p" rows="3" maxlength="1000">${esc(r?.purpose || '')}</textarea>
       <label>Items</label><div id="it"></div><button type="button" class="btn ghost sm" id="ai" style="margin-top:6px">+ Add item</button>
       <div style="display:flex;justify-content:space-between;margin:10px 0;font-size:1.05rem"><span>Total requested</span><b id="tt"></b></div>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="sv" type="submit" style="flex:1">Save draft</button><button class="btn gold" type="button" id="sd" style="flex:1">Save and send</button></div>
@@ -84,7 +117,9 @@ export async function mountRequests(el, ctx) {
         if (r) { await db(sb.from('v2_budget_requests').update(row).eq('id', r.id)); return r.id; }
         return (await db(sb.from('v2_budget_requests').insert({ ...row, status: 'draft' }).select('id').single())).id; };
       f.onsubmit = async e => { e.preventDefault(); try { await save(); toast('Draft saved'); close(); load(); } catch (x) { m.querySelector('#er').textContent = needV24(x); } };
-      m.querySelector('#sd').onclick = async () => { try { const id = await save(); close(); const fresh = await db(sb.from('v2_budget_requests').select('*').eq('id', id).single()); sign(fresh, 'submit'); load(); } catch (x) { m.querySelector('#er').textContent = needV24(x); } };
+      m.querySelector('#sd').onclick = async () => { try { const x = f.elements, need = missingForSend({ title: x.t.value, purpose: x.p.value, activity_date: x.d.value, items });
+          if (need.length) { m.querySelector('#er').textContent = 'Before sending, add ' + need.join(', ') + '. You can save it as a draft meanwhile.'; return; }
+          const id = await save(); close(); const fresh = await db(sb.from('v2_budget_requests').select('*').eq('id', id).single()); sign(fresh, 'submit'); load(); } catch (x) { m.querySelector('#er').textContent = needV24(x); } };
     });
   }
 
@@ -174,21 +209,31 @@ export async function mountRequests(el, ctx) {
 
   /* ---- read-only view with the actions for whoever's turn it is ---- */
   const sigBlock = (title, name, role, at, img) => `<div style="flex:1;min-width:150px;border-top:1.5px solid #14233f;padding-top:4px;text-align:center">${img ? `<img src="${img}" alt="" style="height:44px;display:block;margin:-46px auto 2px">` : '<div style="height:0"></div>'}<b>${name ? esc(name) : '&nbsp;'}</b><br><small>${esc(title)}${name ? ` · ${esc(role)}<br>${fmtDateTime(at)}` : ''}</small></div>`;
+  /* The four amounts, kept apart. "Not tracked yet" means nothing has been recorded, which is different from zero. */
+  const trail = r => { const a = amt(r), n = v => (v == null ? 'not tracked yet' : peso(v)), rel = relOf(r) || [];
+    return `<h2>Money trail</h2><div class="row"><span>Requested</span><b>${peso(a.requested)}</b></div><div class="row"><span>Approved</span><b>${a.approved ? peso(a.approved) : 'not yet'}</b></div>
+      <div class="row"><span>Released</span><b>${n(a.released)}</b></div><div class="row"><span>Liquidated (report approved)</span><b>${a.liquidated == null ? 'not yet' : peso(a.liquidated)}</b></div>
+      ${a.returned != null ? `<div class="row"><span>Cash returned</span><b>${peso(a.returned)}</b></div>` : ''}${a.unaccounted ? `<div class="row"><span>Released but not accounted for</span><b>${peso(a.unaccounted)}</b></div>` : ''}
+      ${rel.map(x => `<div class="row"><span>${fmtDate(x.released_on + 'T00:00:00+08:00')} · ${esc(x.released_by_name || '')}${x.note ? ' · ' + esc(x.note) : ''}</span><b>${peso(x.amount)}</b></div>`).join('')}`; };
   const paper = r => `<h2>Request details</h2><div class="row"><span>Request no.</span><b>${esc(r.req_no)}</b></div><div class="row"><span>Activity or project</span><b>${esc(r.title)}</b></div><div class="row"><span>Category</span><b>${esc(r.category)}</b></div>
     <div class="row"><span>Fund</span><b>${esc(fundLabel(r.fund))}</b></div>${r.activity_date ? `<div class="row"><span>Activity date</span><b>${fmtDate(r.activity_date)}</b></div>` : ''}${r.fund_balance != null ? `<div class="row"><span>Fund balance when prepared</span><b>${peso(r.fund_balance)}</b></div>` : ''}
     ${r.purpose ? `<h2>Purpose</h2><p>${esc(r.purpose)}</p>` : ''}<h2>Items</h2><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Cost</th><th class="r">Amount</th></tr></thead><tbody>${r.items.map(i => `<tr><td>${esc(i.item)}</td><td class="r">${i.qty}</td><td class="r">${peso(i.unit)}</td><td class="r">${peso(i.amount)}</td></tr>`).join('')}
     <tr><td colspan="3" class="r"><b>Total</b></td><td class="r"><b>${peso(r.total)}</b></td></tr></tbody></table>
+    ${trail(r)}
     <div style="display:flex;gap:60px 18px;flex-wrap:wrap;margin-top:54px">${sigBlock('Prepared by', r.prepared_at ? r.prepared_by_name : '', 'Treasurer', r.prepared_at, r.prepared_sig)}${sigBlock('Approved by', r.status === 'approved' || r.status === 'filed' ? r.decided_by_name : '', 'President (Mayor)', r.decided_at, r.approved_sig)}${sigBlock('Filed by', r.filed_at ? r.filed_by_name : '', 'Secretary', r.filed_at, r.filed_sig)}</div>
     ${r.status === 'returned' && r.decision_note ? `<p style="margin-top:14px"><b>Returned:</b> ${esc(r.decision_note)}</p>` : ''}`;
   function view(r) {
     const [l, c] = STATUS[r.status];
-    modal(`<h3>${esc(r.req_no)} <span class="tag ${c}">${l}</span></h3><div id="pp" style="max-height:58vh;overflow:auto;font-size:.92rem">${paper(r).replace(/<h2>/g, '<h4 style="margin:12px 0 4px">').replace(/<\/h2>/g, '</h4>').replace(/class="row"/g, 'style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #d6e6ee"')
+    const ta = amt(r), strip = ['approved', 'filed'].includes(r.status) ? `<div class="trailbar" aria-label="Money trail"><div><small>Requested</small><b>${peso(ta.requested)}</b></div><div><small>Approved</small><b>${peso(ta.approved)}</b></div>
+      <div><small>Released</small><b>${ta.released == null ? '<span class="muted">not tracked</span>' : peso(ta.released)}</b></div><div><small>Liquidated</small><b>${ta.liquidated == null ? '<span class="muted">not yet</span>' : peso(ta.liquidated)}</b></div></div>` : '';
+    modal(`<h3>${esc(r.req_no)} <span class="tag ${c}">${l}</span></h3>${strip}<div id="pp" style="max-height:50vh;overflow:auto;font-size:.92rem">${paper(r).replace(/<h2>/g, '<h4 style="margin:12px 0 4px">').replace(/<\/h2>/g, '</h4>').replace(/class="row"/g, 'style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #d6e6ee"')
         .replace(/<table>/g, '<table style="width:100%;border-collapse:collapse">').replace(/<th/g, '<th style="text-align:left;font-size:.8rem;padding:4px"').replace(/<td/g, '<td style="padding:4px;border-bottom:1px solid #d6e6ee"')}</div>
       ${r.decision_note && r.status !== 'returned' ? `<p class="muted" style="margin:6px 0 0">President’s note: ${esc(r.decision_note)}</p>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         ${isTre && ['draft', 'returned'].includes(r.status) ? '<button class="btn gold" id="ed">Edit</button><button class="btn gold" id="sn">Send to the President</button><button class="btn ghost" id="dl">Delete</button>' : ''}
         ${isMayor && r.status === 'submitted' ? '<button class="btn gold" id="ap">Approve</button><button class="btn ghost" id="rt">Return</button>' : ''}
         ${canFile && r.status === 'approved' ? '<button class="btn gold" id="fi">File it</button>' : ''}
+        ${isTre && releases && ['approved', 'filed'].includes(r.status) && amt(r).toRelease > 0 ? '<button class="btn gold" id="rl">Record released cash</button>' : ''}
         ${['approved', 'filed'].includes(r.status) ? '<button class="btn gold" id="lq">Liquidation and audit report</button>' : ''}
         ${isMayor ? '<button class="btn ghost" id="dx">Delete</button>' : ''}
         <button class="btn ghost" id="pr">Print / save PDF</button><button class="btn ghost" id="cx">Close</button></div><div class="err" id="er"></div>`, (m, close) => {
@@ -196,11 +241,12 @@ export async function mountRequests(el, ctx) {
       m.querySelector('#lq')?.addEventListener('click', go(() => liquidation(r)));
       m.querySelector('#dx')?.addEventListener('click', async () => { const lq = liqOf(r);
         if (!(await confirmDialog(`${r.req_no} “${r.title}” will be deleted${lq ? ', together with its liquidation report' : ''}${r.status === 'filed' || lq?.status === 'filed' ? ' and the copy kept in Documents' : ''}. Expenses linked to it stay, they are only unlinked. This cannot be undone.`, { ok: 'Delete', danger: true, title: 'Delete this request?' }))) return;
-        try { await db(sb.rpc('v2_fbr_delete', { p_id: r.id })); close(); toast('Deleted'); load(); } catch (x) { m.querySelector('#er').textContent = /function|schema cache|could not find/i.test(x.message) ? 'Run the v26 SQL in Supabase first (supabase/v26_delete_requests.sql).' : x.message; } });
+        try { await db(sb.rpc('v2_fbr_delete', { p_id: r.id })); close(); toast('Deleted'); load(); } catch (x) { m.querySelector('#er').textContent = /foreign key|violates/i.test(x.message) ? 'Cash was released against this request, so it cannot be deleted.' : /function|schema cache|could not find/i.test(x.message) ? 'Run the v26 SQL in Supabase first (supabase/v26_delete_requests.sql).' : x.message; } });
       m.querySelector('#cx').onclick = close;
       m.querySelector('#pr').onclick = () => printHTML(r.req_no, `${letterhead('Fund Budget Request', 'PIT-COMED · Batch 28')}${paper(r)}`);
       m.querySelector('#ed')?.addEventListener('click', go(() => form(r)));
-      m.querySelector('#sn')?.addEventListener('click', go(() => sign(r, 'submit')));
+      m.querySelector('#sn')?.addEventListener('click', () => { const need = missingForSend(r); if (need.length) { m.querySelector('#er').textContent = 'Before sending, add ' + need.join(', ') + '. Use Edit to fill them in.'; return; } close(); sign(r, 'submit'); });
+      m.querySelector('#rl')?.addEventListener('click', go(() => release(r)));
       m.querySelector('#ap')?.addEventListener('click', go(() => sign(r, 'approve')));
       m.querySelector('#rt')?.addEventListener('click', go(() => sign(r, 'return')));
       m.querySelector('#fi')?.addEventListener('click', go(() => sign(r, 'file')));
