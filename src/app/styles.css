@@ -684,3 +684,26 @@ html[data-theme=dark]{
 .tl .mk{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.78rem;font-weight:700;border:2px solid var(--line);color:var(--soft);background:var(--card)}
 .tl li.done .mk{background:var(--success);border-color:var(--success);color:#fff}.tl li.now .mk{border-color:var(--accent);background:var(--accent);color:var(--navy)}
 .tl li.stop .mk{background:var(--danger);border-color:var(--danger);color:#fff}.tl li.skip .mk{border-style:dashed}.tl small{color:var(--soft)}
+
+/* Calendar */
+.cal-day{margin:0;padding:10px 14px 4px;font-size:.82rem;letter-spacing:.02em;color:var(--soft);font-weight:700}
+.cal-day.now{color:var(--brand)}
+.cal-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;font:inherit;color:inherit}
+.cal-row:hover,.cal-row:focus-visible{background:var(--sky)}
+.cal-row.off .m b{text-decoration:line-through;opacity:.7}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.cal-dow{text-align:center;font-size:.72rem;font-weight:700;color:var(--soft);padding:4px 0}
+.cal-cell{position:relative;aspect-ratio:1/1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--navy);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 2px;font:inherit}
+.cal-cell.out{opacity:.45}
+.cal-cell.today{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.cal-cell.sel{background:var(--sky);border-color:var(--brand)}
+.cal-cell .n{font-size:.85rem;font-weight:700}
+.cal-cell .dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+.cal-cell .dots b{font-size:.62rem;color:var(--soft)}
+.cal-cell .dots i,.lg{display:inline-block;width:8px;height:8px;border-radius:50%}
+.lg{margin:0 3px 0 8px}
+.s-activity{background:var(--brand)}.s-event{background:#0A6E5B}.s-directive{background:#8F4300}.s-duty{background:#6B5A00}
+.cal-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}
+.cal-dl dt{font-weight:700;color:var(--soft);font-size:.82rem}.cal-dl dd{margin:0}
+@media (max-width:420px){.cal-cell{min-height:40px}.cal-cell .n{font-size:.78rem}}
+html[data-theme=dark] .s-event{background:#5ED1AF}html[data-theme=dark] .s-directive{background:#F0A25A}html[data-theme=dark] .s-duty{background:#E5BE00}

@@ -61,3 +61,14 @@ Review result:
 - `supabase/v95_lock_more_helpers.sql` revokes them (undo block included).
 - Rolled-back trial: six officer roles and anonymous visitors still run their RPCs and read their tables; direct calls to `v2__setting` and `v2__who` are denied.
 - Status: APPLIED live 6 Dec 2026. Afterwards only the 4 policy helpers, 7 trigger functions and 3 pure helpers remain executable by signed-in users; none by anon. Service-role calls (guest check, account lookup, PIN login) still work.
+
+## Section 6.4 Today & Calendar: DONE (frontend only, no database change)
+
+New **Calendar** tab for every officer role (Overview group, after Today): `src/app/views/calendar.js`, logic in `src/app/agenda.js`, tests in `tests/agenda.test.mjs` (15).
+- Sources, each already limited by row-level security: approved / waiting / cancelled activities (`v2_coa`), attendance events (`v2_events`), your open directive deadlines, one-off duties with a deadline.
+- List view (Today, Upcoming, Past) and Month view (Sunday first, multi-day items fill every day, tap a day for its items). Last view is remembered per device.
+- Filters: type, when (today / upcoming / past), search, hide cancelled.
+- Detail pop-up: type, date range, time, venue, set by / issued by, details, note, status, "Open in the app" for directives, events and duties.
+- Dates are always Philippine time, whatever the phone's time zone is.
+- If one source cannot load, the others still show with a notice.
+- Not covered: committee filter and participation instructions (no such fields exist in the database), and recurring duties (those stay on the Today tab).
