@@ -1,4 +1,4 @@
--- v98: Help Desk tickets.
+-- v98: Help Desk tickets. APPLIED live 7 Dec 2026.
 -- A student opens a ticket (category, subject, description, optional photo). The officers who handle that category answer in a thread,
 -- take it or hand it to someone, and close it with a resolution note. Only the student who opened it and the officers who handle its category can see it.
 --   access      Access or PIN              handled by: VP Internal, Secretary
