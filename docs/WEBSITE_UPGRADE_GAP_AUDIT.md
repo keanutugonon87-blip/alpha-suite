@@ -50,3 +50,14 @@ Update: the Timon whale is now mint-teal (`#2DB48F`) with a deep green captain c
 Signed-in users can call internal helper functions directly. Proven with a rolled-back test: a random signed-in user got a valid QR token for a real student id from `v2__token_for`; `v2__admin_log` lets any signed-in user add audit lines. 70 `v2__*` helpers are executable by the `authenticated` role. Proposed fix: `supabase/v94_lock_internal_helpers.sql` locks 10 of them (none used by the site, by RLS policies or by column defaults; all their callers are SECURITY DEFINER). APPLIED on 6 Dec 2026 after owner approval; verified with a rolled-back test (guest PIN setup and login still work, audit triggers still fire, the attack calls are refused). The other ~60 helpers need a separate review because several are used inside RLS policies.
 Also noted for 6.10: Accounts offers a permanent delete (`v2_delete_account`); the blueprint asks for suspend and reactivate. That needs a database change and an owner decision.
 6.2 and 6.3: the President's Approvals pane already lists VP and Secretary items with waiting days; People has search and an Excel export. Exports are not written to the audit trail yet.
+
+## Follow-up: remaining internal helpers (v95, PROPOSED, not applied)
+
+After v94, 42 more `v2__*` SECURITY DEFINER helpers were still callable by any signed-in account.
+Review result:
+- Kept executable (row-level security policies call them as the signed-in user): `v2__unit_ok`, `v2__marshal_sees`, `v2__my_unit`, `v2__memo_for`.
+- Trigger functions and pure helpers left alone.
+- Nothing in the website calls any of the 42 directly. The `student-auth` edge function uses the service role (`v2__account_for`, `v2__link_account`, `v2__touch_login`, `v2__guest_check`, `v2__guest_set_user`), and every other caller is a SECURITY DEFINER function or a pg_cron job, which run as the owner.
+- `supabase/v95_lock_more_helpers.sql` revokes them (undo block included).
+- Rolled-back trial: six officer roles and anonymous visitors still run their RPCs and read their tables; direct calls to `v2__setting` and `v2__who` are denied.
+- Status: waiting for owner approval before applying.
