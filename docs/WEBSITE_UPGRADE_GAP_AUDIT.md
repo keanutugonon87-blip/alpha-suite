@@ -45,3 +45,8 @@ Update: the Timon whale is now mint-teal (`#2DB48F`) with a deep green captain c
 ## Section 6 progress
 - 6.1 Student Access: student waiting screen already showed the steps (public.js). Reviewer cards now show a four-step timeline (Submitted, VP Internal, President, Approved), how long the request has waited, a flag after 3 days, and who acts next (`src/app/accessflow.js`, 5 tests). PIN set and first sign-in are not shown because the access list does not carry them; adding them needs a small SQL change (owner approval). No QR verification result beyond 'card scanned'; approval notes are not captured (only decline reasons).
 - 6.2 to 6.10: not started.
+
+## Security finding (6 Dec 2026), found while checking 6.3 and 6.10
+Signed-in users can call internal helper functions directly. Proven with a rolled-back test: a random signed-in user got a valid QR token for a real student id from `v2__token_for`; `v2__admin_log` lets any signed-in user add audit lines. 70 `v2__*` helpers are executable by the `authenticated` role. Proposed fix: `supabase/v94_lock_internal_helpers.sql` locks 10 of them (none used by the site, by RLS policies or by column defaults; all their callers are SECURITY DEFINER). NOT applied: waiting for owner approval. The other ~60 helpers need a separate review because several are used inside RLS policies.
+Also noted for 6.10: Accounts offers a permanent delete (`v2_delete_account`); the blueprint asks for suspend and reactivate. That needs a database change and an owner decision.
+6.2 and 6.3: the President's Approvals pane already lists VP and Secretary items with waiting days; People has search and an Excel export. Exports are not written to the audit trail yet.
