@@ -1,3 +1,4 @@
+-- APPLIED live 6 Dec 2026.
 -- v96: (1) record cash RELEASED against an approved fund budget request, kept apart from requested / approved / liquidated;
 --      (2) a small audit entry every time someone exports a finance report from the website.
 -- Nothing here changes an existing table or function. UNDO is at the bottom.

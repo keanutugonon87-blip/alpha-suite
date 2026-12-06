@@ -73,7 +73,7 @@ New **Calendar** tab for every officer role (Overview group, after Today): `src/
 - If one source cannot load, the others still show with a notice.
 - Not covered: committee filter and participation instructions (no such fields exist in the database), and recurring duties (those stay on the Today tab).
 
-## Section 6.5 Finance & Fund Requests: frontend DONE, database step v96 PROPOSED (not applied)
+## Section 6.5 Finance & Fund Requests: frontend DONE, database step v96 APPLIED 6 Dec 2026
 
 What already met the blueprint (checked, not changed): purpose, category, fund, activity date and itemised amount on the form; signatures at every step; only the President approves and never the one who prepared it; approved requests cannot be edited (database rule); every change is written to the audit trail; liquidation report with audit checks.
 
@@ -83,7 +83,7 @@ Built now (`src/app/fundtrail.js`, 12 tests; `src/app/views/requests.js`):
 - **Required fields before sending**: purpose, activity date, at least one item with quantity and cost. Drafts can still be partial.
 - **Export CSV** for the SAILS Treasurer, Auditor, Secretary and the President: one row per request with all four amounts, stage, days waiting and Philippine dates. Untracked amounts stay empty. Each export is logged once v96 is applied.
 
-`supabase/v96_fund_release_and_export_log.sql` (rolled-back trial passed, NOT applied):
+`supabase/v96_fund_release_and_export_log.sql` (rolled-back trial passed, then APPLIED live; no releases or requests exist yet):
 - `v2_fbr_releases`: append-only list of cash hand-overs. Only the SAILS Treasurer records one, only on an approved or filed request, never more than the approved total in all. Rows cannot be edited or deleted. Staff can read; visitors cannot. A request with released cash can no longer be deleted.
 - `v2_log_export(what, rows)`: writes an "export" line to the admin log; staff only.
 
