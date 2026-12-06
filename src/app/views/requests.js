@@ -1,4 +1,4 @@
-import { sb, db, watch, esc, peso, fmtDate, fmtDateTime, toast, modal, skeleton, confirmDialog, printHTML, letterhead, FUNDS, fundLabel, ROLE_LABEL, downloadCSV, todayISO } from '../core.js';
+import { sb, db, watch, esc, peso, fmtDate, fmtDateTime, toast, modal, skeleton, confirmDialog, printHTML, letterhead, FUNDS, fundLabel, ROLE_LABEL, downloadCSV, todayISO, resizeImage, blobToDataUrl } from '../core.js';
 import { amounts, stage, daysWaiting, waitText, sortQueue, exportRows, EXPORT_COLUMNS, missingForSend } from '../fundtrail.js';
 
 /* Fund Budget Requests.
@@ -27,11 +27,14 @@ function sigPad(box) {
 export async function mountRequests(el, ctx) {
   const isTre = ctx.can('treasurer'), isMayor = ctx.can('mayor'), canFile = ctx.can('secretary', 'mayor');
   const role = ctx.profile.role, canExport = ['treasurer', 'auditor', 'secretary'].includes(role) || (role === 'mayor' && ctx.mode === 'pres');
-  let reqs = [], liqs = [], releases = null, balances = {}, only = 'all';   // releases stays null until the v96 SQL is run: "not tracked yet", never 0
+  const COLS = 'id,req_no,title,category,fund,purpose,activity_date,items,total,fund_balance,status,prepared_by,prepared_by_name,prepared_at,prepared_sig,decided_by_name,decided_at,decision_note,approved_sig,filed_by_name,filed_at,filed_sig,document_id,created_at,updated_at';
+  let reqs = [], liqs = [], releases = null, balances = {}, only = 'all', attachReady = false;   // attachReady: the v97 SQL has been run   // releases stays null until the v96 SQL is run: "not tracked yet", never 0
 
   async function load() {
-    try { reqs = await db(sb.from('v2_budget_requests').select('*').order('created_at', { ascending: false })); }
-    catch (e) { el.innerHTML = `<div class="card pad"><p class="empty">${esc(needV24(e))}</p></div>`; return; }
+    try {
+      try { reqs = await db(sb.from('v2_budget_requests').select(COLS + ',attachment_count').order('created_at', { ascending: false })); attachReady = true; }   // photos are fetched only when a request is opened
+      catch (e0) { if (!/attachment_count|column/i.test(e0.message || '')) throw e0; attachReady = false; reqs = await db(sb.from('v2_budget_requests').select(COLS).order('created_at', { ascending: false })); }
+    } catch (e) { el.innerHTML = `<div class="card pad"><p class="empty">${esc(needV24(e))}</p></div>`; return; }
     liqs = await db(sb.from('v2_liquidations').select('*')).catch(() => []);   // empty until the v25 SQL is run
     releases = await db(sb.from('v2_fbr_releases').select('*').order('created_at')).catch(() => null);   // null until the v96 SQL is run
     const ent = await db(sb.from('v2_entries').select('kind,amount,fund,status').eq('status', 'approved')).catch(() => []);
@@ -52,7 +55,7 @@ export async function mountRequests(el, ctx) {
       <p class="muted" style="margin:0 0 10px">The SAILS Treasurer fills in the request and signs. The President approves. The SAILS Secretary files it. Approved requests can be linked to expenses in Treasury.</p>
       <div class="card">${shown.map(r => { const [l, c] = STATUS[r.status];
         const lq = liqOf(r), ls = ['approved', 'filed'].includes(r.status) ? (LIQ[lq?.status] || ['Needs a liquidation report', 'bad']) : null;
-        return `<div class="row" data-r="${r.id}" style="cursor:pointer"><div class="m"><b>${esc(r.title)} <span class="tag ${c}">${l}</span>${ls ? ` <span class="tag ${ls[1]}">${ls[0]}</span>` : ''}</b><small>${esc(r.req_no)} · ${esc(fundLabel(r.fund))} · ${esc(r.category)}${r.activity_date ? ' · ' + fmtDate(r.activity_date) : ''}</small>
+        return `<div class="row" data-r="${r.id}" style="cursor:pointer"><div class="m"><b>${esc(r.title)} <span class="tag ${c}">${l}</span>${ls ? ` <span class="tag ${ls[1]}">${ls[0]}</span>` : ''}</b><small>${esc(r.req_no)} · ${esc(fundLabel(r.fund))} · ${esc(r.category)}${r.activity_date ? ' · ' + fmtDate(r.activity_date) : ''}${+r.attachment_count ? ` · ${r.attachment_count} document${+r.attachment_count === 1 ? '' : 's'}` : ''}</small>
             <small style="display:block">${r.prepared_by_name ? 'From ' + esc(r.prepared_by_name) + ' · ' : ''}${(() => { const st = stage(r, lq); return st.done ? 'Complete' : `Waiting for ${esc(st.owner)} · ${esc(waitText(daysWaiting(st.since), false)) || 'new'}`; })()}</small></div>
           <div style="text-align:right"><b>${peso(r.total)}</b>${mine(r) ? '<small class="muted" style="display:block">your turn</small>' : ''}</div></div>`; }).join('') || '<p class="empty">No requests here.</p>'}</div>`;
     el.querySelector('#fl').value = only; el.querySelector('#fl').onchange = e => { only = e.target.value; draw(); };
@@ -97,6 +100,7 @@ export async function mountRequests(el, ctx) {
       <p class="muted" id="bal" style="margin:4px 0"></p>
       <label>Date of the activity <small class="muted">(needed to send)</small></label><input name="d" type="date" value="${r?.activity_date || ''}">
       <label>Purpose and why it is needed <small class="muted">(needed to send)</small></label><textarea name="p" rows="3" maxlength="1000">${esc(r?.purpose || '')}</textarea>
+      ${attachReady ? `<label>Supporting documents <small class="muted">(optional · photos of quotations or letters, up to 5)</small></label><div id="at"></div><input type="file" id="af" accept="image/*" multiple hidden><button type="button" class="btn ghost sm" id="aa">+ Add a photo</button>` : ''}
       <label>Items</label><div id="it"></div><button type="button" class="btn ghost sm" id="ai" style="margin-top:6px">+ Add item</button>
       <div style="display:flex;justify-content:space-between;margin:10px 0;font-size:1.05rem"><span>Total requested</span><b id="tt"></b></div>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="sv" type="submit" style="flex:1">Save draft</button><button class="btn gold" type="button" id="sd" style="flex:1">Save and send</button></div>
@@ -109,10 +113,26 @@ export async function mountRequests(el, ctx) {
         <button type="button" class="btn ghost sm" data-x="${n}" aria-label="Remove item">✕</button></div>`).join('');
         m.querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => { items[+inp.dataset.n][inp.dataset.k] = inp.value; paint(); });
         m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { if (items.length > 1) { items.splice(+b.dataset.x, 1); rows(); paint(); } }); };
+      let atts = [];
+      const drawAtts = () => { const box = m.querySelector('#at'); if (!box) return;
+        box.innerHTML = atts.map((a, n) => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><img src="${a.image}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.name)}</span><button type="button" class="btn ghost sm" data-ax="${n}" aria-label="Remove ${esc(a.name)}">✕</button></div>`).join('');
+        box.querySelectorAll('[data-ax]').forEach(b => b.onclick = () => { atts.splice(+b.dataset.ax, 1); drawAtts(); });
+        const add = m.querySelector('#aa'); if (add) add.disabled = atts.length >= 5; };
+      if (attachReady) {
+        if (r && +r.attachment_count) db(sb.from('v2_budget_requests').select('attachments').eq('id', r.id).single()).then(x => { atts = x.attachments || []; drawAtts(); }).catch(() => {});
+        m.querySelector('#aa').onclick = () => m.querySelector('#af').click();
+        m.querySelector('#af').onchange = async e => { const files = [...e.target.files]; e.target.value = '';
+          for (const file of files) { if (atts.length >= 5) { m.querySelector('#er').textContent = 'At most 5 supporting documents.'; break; }
+            try { atts.push({ name: String(file.name || 'photo').slice(0, 60), image: await blobToDataUrl(await resizeImage(file, 1000, 0.6)) }); m.querySelector('#er').textContent = ''; }
+            catch (x) { m.querySelector('#er').textContent = 'Could not use ' + (file.name || 'that file') + ': ' + x.message; } }
+          drawAtts(); };
+        drawAtts();
+      }
       rows(); paint(); f.elements.f.onchange = bal; m.querySelector('#ai').onclick = () => { items.push({ item: '', qty: 1, unit: '' }); rows(); m.querySelector(`[data-k=item][data-n="${items.length - 1}"]`).focus(); };
       m.querySelector('#cx').onclick = close;
       const save = async () => { const x = f.elements, row = { title: x.t.value.trim(), category: x.c.value, fund: x.f.value, activity_date: x.d.value || null, purpose: x.p.value.trim() || null, fund_balance: balances[x.f.value] || 0,
           items: items.filter(i => String(i.item).trim()).map(i => ({ item: String(i.item).trim(), qty: +i.qty || 0, unit: +i.unit || 0 })) };
+        if (attachReady) row.attachments = atts;
         if (!row.title) throw new Error('Give the request a title'); if (!row.items.length) throw new Error('Add at least one item');
         if (r) { await db(sb.from('v2_budget_requests').update(row).eq('id', r.id)); return r.id; }
         return (await db(sb.from('v2_budget_requests').insert({ ...row, status: 'draft' }).select('id').single())).id; };
@@ -215,14 +235,18 @@ export async function mountRequests(el, ctx) {
       <div class="row"><span>Released</span><b>${n(a.released)}</b></div><div class="row"><span>Liquidated (report approved)</span><b>${a.liquidated == null ? 'not yet' : peso(a.liquidated)}</b></div>
       ${a.returned != null ? `<div class="row"><span>Cash returned</span><b>${peso(a.returned)}</b></div>` : ''}${a.unaccounted ? `<div class="row"><span>Released but not accounted for</span><b>${peso(a.unaccounted)}</b></div>` : ''}
       ${rel.map(x => `<div class="row"><span>${fmtDate(x.released_on + 'T00:00:00+08:00')} · ${esc(x.released_by_name || '')}${x.note ? ' · ' + esc(x.note) : ''}</span><b>${peso(x.amount)}</b></div>`).join('')}`; };
+  const gallery = r => (r.attachments?.length ? `<h2>Supporting documents</h2><div>${r.attachments.map((a, n) => `<img src="${a.image}" alt="${esc(a.name)}" data-att="${n}" style="width:46%;max-width:260px;margin:4px;border:1px solid #cfd8dc;border-radius:6px;cursor:zoom-in">`).join('')}</div>` : '');
   const paper = r => `<h2>Request details</h2><div class="row"><span>Request no.</span><b>${esc(r.req_no)}</b></div><div class="row"><span>Activity or project</span><b>${esc(r.title)}</b></div><div class="row"><span>Category</span><b>${esc(r.category)}</b></div>
     <div class="row"><span>Fund</span><b>${esc(fundLabel(r.fund))}</b></div>${r.activity_date ? `<div class="row"><span>Activity date</span><b>${fmtDate(r.activity_date)}</b></div>` : ''}${r.fund_balance != null ? `<div class="row"><span>Fund balance when prepared</span><b>${peso(r.fund_balance)}</b></div>` : ''}
     ${r.purpose ? `<h2>Purpose</h2><p>${esc(r.purpose)}</p>` : ''}<h2>Items</h2><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Cost</th><th class="r">Amount</th></tr></thead><tbody>${r.items.map(i => `<tr><td>${esc(i.item)}</td><td class="r">${i.qty}</td><td class="r">${peso(i.unit)}</td><td class="r">${peso(i.amount)}</td></tr>`).join('')}
     <tr><td colspan="3" class="r"><b>Total</b></td><td class="r"><b>${peso(r.total)}</b></td></tr></tbody></table>
     ${trail(r)}
+    ${gallery(r)}
     <div style="display:flex;gap:60px 18px;flex-wrap:wrap;margin-top:54px">${sigBlock('Prepared by', r.prepared_at ? r.prepared_by_name : '', 'Treasurer', r.prepared_at, r.prepared_sig)}${sigBlock('Approved by', r.status === 'approved' || r.status === 'filed' ? r.decided_by_name : '', 'President (Mayor)', r.decided_at, r.approved_sig)}${sigBlock('Filed by', r.filed_at ? r.filed_by_name : '', 'Secretary', r.filed_at, r.filed_sig)}</div>
     ${r.status === 'returned' && r.decision_note ? `<p style="margin-top:14px"><b>Returned:</b> ${esc(r.decision_note)}</p>` : ''}`;
-  function view(r) {
+  async function view(r0) {
+    let r = r0;
+    if (attachReady && +r0.attachment_count) { try { r = { ...r0, attachments: (await db(sb.from('v2_budget_requests').select('attachments').eq('id', r0.id).single())).attachments || [] }; } catch { /* the request still opens */ } }
     const [l, c] = STATUS[r.status];
     const ta = amt(r), strip = ['approved', 'filed'].includes(r.status) ? `<div class="trailbar" aria-label="Money trail"><div><small>Requested</small><b>${peso(ta.requested)}</b></div><div><small>Approved</small><b>${peso(ta.approved)}</b></div>
       <div><small>Released</small><b>${ta.released == null ? '<span class="muted">not tracked</span>' : peso(ta.released)}</b></div><div><small>Liquidated</small><b>${ta.liquidated == null ? '<span class="muted">not yet</span>' : peso(ta.liquidated)}</b></div></div>` : '';
@@ -238,6 +262,7 @@ export async function mountRequests(el, ctx) {
         ${isMayor ? '<button class="btn ghost" id="dx">Delete</button>' : ''}
         <button class="btn ghost" id="pr">Print / save PDF</button><button class="btn ghost" id="cx">Close</button></div><div class="err" id="er"></div>`, (m, close) => {
       const go = (fn) => () => { close(); fn(); };
+      m.querySelectorAll('[data-att]').forEach(im => im.onclick = () => { const a = r.attachments[+im.dataset.att]; modal(`<h3 style="margin-bottom:8px">${esc(a.name)}</h3><img src="${a.image}" alt="${esc(a.name)}" style="width:100%;border-radius:8px"><button class="btn ghost" id="zx" style="width:100%;margin-top:10px">Close</button>`, (mm, cl) => { mm.querySelector('#zx').onclick = cl; }); });
       m.querySelector('#lq')?.addEventListener('click', go(() => liquidation(r)));
       m.querySelector('#dx')?.addEventListener('click', async () => { const lq = liqOf(r);
         if (!(await confirmDialog(`${r.req_no} “${r.title}” will be deleted${lq ? ', together with its liquidation report' : ''}${r.status === 'filed' || lq?.status === 'filed' ? ' and the copy kept in Documents' : ''}. Expenses linked to it stay, they are only unlinked. This cannot be undone.`, { ok: 'Delete', danger: true, title: 'Delete this request?' }))) return;
