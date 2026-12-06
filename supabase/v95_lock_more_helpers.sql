@@ -1,3 +1,4 @@
+-- APPLIED live 6 Dec 2026.
 -- v95: take the remaining internal v2__ helpers away from signed-in users.
 -- Why: these SECURITY DEFINER helpers were callable by any signed-in account through the API.
 -- Several of them act as the owner (send notices, make directives, link accounts, read settings).

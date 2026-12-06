@@ -51,7 +51,7 @@ Signed-in users can call internal helper functions directly. Proven with a rolle
 Also noted for 6.10: Accounts offers a permanent delete (`v2_delete_account`); the blueprint asks for suspend and reactivate. That needs a database change and an owner decision.
 6.2 and 6.3: the President's Approvals pane already lists VP and Secretary items with waiting days; People has search and an Excel export. Exports are not written to the audit trail yet.
 
-## Follow-up: remaining internal helpers (v95, PROPOSED, not applied)
+## Follow-up: remaining internal helpers (v95, APPLIED)
 
 After v94, 42 more `v2__*` SECURITY DEFINER helpers were still callable by any signed-in account.
 Review result:
@@ -60,4 +60,4 @@ Review result:
 - Nothing in the website calls any of the 42 directly. The `student-auth` edge function uses the service role (`v2__account_for`, `v2__link_account`, `v2__touch_login`, `v2__guest_check`, `v2__guest_set_user`), and every other caller is a SECURITY DEFINER function or a pg_cron job, which run as the owner.
 - `supabase/v95_lock_more_helpers.sql` revokes them (undo block included).
 - Rolled-back trial: six officer roles and anonymous visitors still run their RPCs and read their tables; direct calls to `v2__setting` and `v2__who` are denied.
-- Status: waiting for owner approval before applying.
+- Status: APPLIED live 6 Dec 2026. Afterwards only the 4 policy helpers, 7 trigger functions and 3 pure helpers remain executable by signed-in users; none by anon. Service-role calls (guest check, account lookup, PIN login) still work.
