@@ -106,3 +106,15 @@ Trial result: treasurer saw 1 ticket, secretary 2, VP Internal 1, President 3; a
 Status: APPLIED live 7 Dec 2026. Checked afterwards: both tables have row-level security on and are empty; only SELECT is granted to signed-in officers (nothing to anonymous visitors); the student functions run for students and anonymous token holders, the officer functions only for signed-in accounts, and the internal helper `v2__ticket_staff` for nobody.
 
 v97 (fund request supporting documents): APPLIED live 7 Dec 2026. Checked afterwards: the `attachments` and `attachment_count` columns and the guard trigger exist, the audit function swaps a photo list for its count, and no fund request exists yet.
+
+## Section 6.7 Archives and Documents: frontend DONE, database step v99 PROPOSED (not applied)
+
+What the blueprint asks and where it stands:
+- **Categories**: already there (minutes, resolution, CBL, membership, election, plan, accomplishment, financial, inventory, other). "Memoranda" and "forms" are not categories yet; adding them is a one-line database change plus the list in `archivefilter.js` and `archives.js`, to do once the organization's real list is confirmed.
+- **Search** (done, `src/app/archivefilter.js`, 7 tests): officers search title, reference number, kind, owner and text, and filter by kind, year and owner; every word typed must match. The students' Documents tab has search, kind and year too. Tags: there is no tag field, so none were added.
+- **Upload metadata** (done): each open document shows a Details panel: reference, kind, date, format (text and/or link, showing only the site name), status, who added it and when, last changed, who reviewed it and when, who approved it and when (or who returned it).
+- **Version history** (done in the screen, needs v99): "History of changes" lists who created, edited (which parts), sent, reviewed, approved, returned or took down the document, and when. It reads the existing audit trail through `v2_archive_history(p_id)`, which only the Secretary, VP Internal and President can run and which never returns the text itself. Rolled-back trial on the live database: 7 audit rows gave 7 history events in the right order, a Treasurer, an anonymous visitor and an unknown id were refused, and the output contained no document text. Without v99 the button says it needs the SQL.
+- **File preview and download permissions**: documents are text or an https link (no uploaded files), so there is nothing to preview or download here. Who can read what is unchanged: students and officers read published documents; drafts stay with the Secretary, VP Internal and President.
+- **Retention and deletion**: no new delete or retention action was added, as the blueprint requires approval first. The existing rule stays: only the Secretary can delete, and only a draft or returned document.
+
+`supabase/v99_archive_history.sql`: one read-only function, with an undo line at the bottom.

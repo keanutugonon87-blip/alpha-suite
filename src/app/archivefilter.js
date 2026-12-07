@@ -33,11 +33,11 @@ export function formatLine(d) {
 
 const same = (a, b) => !!a && !!b && Math.abs(Date.parse(a) - Date.parse(b)) < 60000;
 /* The "Details" panel: who added it, who reviewed and approved it, and when. `when` formats a timestamp. */
-export function detailRows(d, when = x => x) {
+export function detailRows(d, when = x => x, day = x => x) {
   const rows = [];
   rows.push(['Reference', d.ref_no || '—']);
   rows.push(['Kind', KIND_LABEL[d.kind] || d.kind || '—']);
-  rows.push(['Date of the document', d.on_date || '—']);
+  rows.push(['Date of the document', d.on_date ? day(d.on_date) : '—']);
   rows.push(['Format', formatLine(d)]);
   rows.push(['Status', STATUS_LABEL[d.status] || d.status || '—']);
   rows.push(['Added by', `${d.created_by_name || 'SAILS Secretary'}${d.created_at ? ' · ' + when(d.created_at) : ''}`]);
