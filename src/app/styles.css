@@ -741,3 +741,13 @@ html[data-theme=dark] .s-event{background:#5ED1AF}html[data-theme=dark] .s-direc
 @media (max-width:480px){.ar-meta{grid-template-columns:1fr}.ar-meta dd{margin-bottom:4px}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .m[data-open] small{display:block}
+
+/* Inspection reports */
+.ir-detail{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.ir-detail h4{margin:10px 0 4px}
+.ir-line{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 2.2em;gap:8px;align-items:center;padding:2px 0}
+.ir-line span:first-child{overflow-wrap:anywhere}
+.ir-line b{text-align:right}
+.ir-bar{display:block;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.ir-bar i{display:block;height:100%;background:var(--brand,#017F20)}
+@media (max-width:480px){.ir-line{grid-template-columns:minmax(0,1fr) 2.2em}.ir-line .ir-bar{grid-column:1 / -1;order:3}}

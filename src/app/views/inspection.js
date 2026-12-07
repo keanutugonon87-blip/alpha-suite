@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, fmtDate, skeleton, toast } from '../core.js';
+import { buildReports, STAGES, exportRows, statusWord } from '../inspreport.js';
 
 /* Inspection monitor for the SAILS President and the Class Mayor (also shown as a sub-tab of Watch).
    Notifications: every time the SAILS General Marshal opens or closes inspection.
@@ -28,7 +29,7 @@ export async function inspectionAlerts(uid) {
 
 export async function mountInspection(el, ctx) {
   const uid = ctx.profile.user_id || ctx.user?.id;
-  let tab = 'notes', q = '', D = null;
+  let tab = 'notes', q = '', D = null, repOpen = null;
   el.innerHTML = skeleton(4);
 
   async function exp(which) {
@@ -36,7 +37,18 @@ export async function mountInspection(el, ctx) {
       toast('Preparing Excel…');
       const { exportXLSX } = await import('../xlsx.js'), by = ctx.profile.full_name;
       const money = { type: 'money' };
-      if (which === 'hist') {
+      if (which.startsWith('rep:')) {
+        const rp = buildReports(D.insp, D.items).reports.find(x => x.insp.id === which.slice(4)); if (!rp) return;
+        const when = t => fmtDate(String(t).slice(0, 10) + 'T00:00:00+08:00'), sm = rp.sum;
+        await exportXLSX({ filename: `Alpha-Inspection-Report-${String(rp.insp.opened_at).slice(0, 10)}.xlsx`, by, sheets: [
+          { name: 'Summary', title: 'Inspection report: ' + rp.insp.note, subtitle: `Opened ${when(rp.insp.opened_at)} by ${rp.insp.opened_by_name || '?'}${rp.insp.closed_at ? `, closed ${when(rp.insp.closed_at)} by ${rp.insp.closed_by_name || '?'}` : ' (still open)'}`,
+            summary: [['Findings', sm.total], ['Students', sm.students], ['Resolved', sm.stages.resolved], ['Still open', sm.total - sm.stages.resolved]],
+            columns: [{ label: 'Requirement', key: 'title', width: 34 }, { label: 'Findings', key: 'n' }], rows: sm.byRequirement },
+          { name: 'By classroom', title: 'Findings by classroom', columns: [{ label: 'Classroom', key: 'room', width: 24 }, { label: 'Students', key: 'students' }, { label: 'Findings', key: 'n' }], rows: sm.byRoom },
+          { name: 'Findings', title: 'Every finding', columns: [{ label: 'Recorded', key: 'date', width: 14 }, { label: 'Student', key: 'name', width: 30 }, { label: 'Classroom', key: 'room', width: 18 }, { label: 'Requirement', key: 'title', width: 28 }, { label: 'Corrective action', key: 'status', width: 22 }, { label: 'Excused', key: 'excused' }],
+            rows: exportRows(rp.items, when) }] });
+        db(sb.rpc('v2_log_export', { p_what: 'Inspection report', p_rows: sm.total })).catch(() => {});
+      } else if (which === 'hist') {
         await exportXLSX({ filename: 'Alpha-Inspection-History.xlsx', by, sheets: [{ name: 'Violation history', title: 'Violation history', subtitle: 'Every approved violation, newest first',
           summary: [['Violations', D.rows.length], ['Fines', total(D.rows.filter(v => v.fine)), 'money'], ['Unpaid', owed(D.rows.filter(v => v.fine)), 'money']],
           columns: [{ label: 'Date', key: 'date', width: 14 }, { label: 'Student', key: 'name', width: 30 }, { label: 'Classroom', key: 'room', width: 18 }, { label: 'Violation', key: 'title', width: 32 }, { label: 'Status', key: 'status', width: 18 }, { label: 'Fine', key: 'fine', ...money, total: true }, { label: 'Paid', key: 'paidtxt', width: 10 }],
@@ -70,7 +82,8 @@ export async function mountInspection(el, ctx) {
     counted.forEach(v => { const s = std[v.standard_id]; if (s && s.fine) return; seen[v.member_id] = (seen[v.member_id] || 0) + 1; num[v.id] = seen[v.member_id]; });
     const fineOf = v => { if (v.excuse_status === 'accepted') return 0; const s = std[v.standard_id]; if (s && s.fine) return Number(s.fine); return (num[v.id] || 0) >= 2 ? FINE : 0; };
     const rows = counted.map(v => { const m = mem[v.member_id]; return { ...v, name: m?.full_name || '?', no: m?.student_no || '', room: room(m), title: std[v.standard_id]?.title || 'Violation', fine: fineOf(v), paid: paid.has(v.id) }; });
-    D = { insp, rows, ev: inspEvents(insp) };
+    const items = viol.filter(v => !(std[v.standard_id]?.kind) && !ATT.test(std[v.standard_id]?.title || '')).map(v => { const m = mem[v.member_id]; return { id: v.id, created_at: v.created_at, status: v.status, member_id: v.member_id, name: m?.full_name || '?', room: room(m), title: std[v.standard_id]?.title || 'Violation', excused: v.excuse_status === 'accepted' }; });
+    D = { insp, rows, items, ev: inspEvents(insp) };
     paint();
   }
 
@@ -102,16 +115,39 @@ export async function mountInspection(el, ctx) {
       <h3 style="margin:14px 2px 8px">By individual</h3><div class="card">${Object.values(byPerson).sort((a, b) => owed(b) - owed(a) || total(b) - total(a)).map(l => `<div class="row"><div class="m"><b>${esc(l[0].name)}</b><small>${esc(l[0].room)} · ${l.length} fine${l.length === 1 ? '' : 's'}</small></div><div style="text-align:right"><b>${peso(total(l))}</b><small class="muted" style="display:block">${owed(l) ? peso(owed(l)) + ' unpaid' : 'all paid'}</small></div></div>`).join('') || '<p class="empty">No fines yet.</p>'}</div>`;
   }
 
+  function reports() {
+    const { reports: list, outside, outsideSum } = buildReports(D.insp, D.items);
+    const num = (n, l) => `<div><small class="muted">${l}</small><div style="font-size:1.3rem;font-weight:700">${n}</div></div>`;
+    const bar = (n, max) => `<span class="ir-bar" aria-hidden="true"><i style="width:${max ? Math.round(n / max * 100) : 0}%"></i></span>`;
+    const detail = r => { const sm = r.sum, max = sm.byRequirement[0]?.n || 0;
+      return `<div class="ir-detail"><h4>${'Findings by requirement'}</h4>${sm.byRequirement.map(x => `<div class="ir-line"><span>${esc(x.title)}</span>${bar(x.n, max)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
+        <h4>Findings by classroom</h4>${sm.byRoom.map(x => `<div class="ir-line"><span>${esc(x.room)} <small class="muted">· ${x.students} student${x.students === 1 ? '' : 's'}</small></span>${bar(x.n, sm.byRoom[0].n)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
+        <h4>Corrective action</h4>${STAGES.map(([k, l, d]) => `<div class="ir-line"><span title="${esc(d)}">${l}</span>${bar(sm.stages[k], sm.total)}<b>${sm.stages[k]}</b></div>`).join('')}
+        ${sm.waitingApproval || sm.rejected ? `<p class="muted" style="margin:6px 0 0">Not counted as findings: ${sm.waitingApproval} waiting for approval, ${sm.rejected} rejected.</p>` : ''}
+        ${sm.excused ? `<p class="muted" style="margin:6px 0 0">${sm.excused} accepted excuse${sm.excused === 1 ? '' : 's'}, with no fine.</p>` : ''}
+        <div style="margin-top:10px"><button type="button" class="btn ghost sm" data-xr="${r.insp.id}">Excel</button></div></div>`; };
+    const card = r => { const i = r.insp, sm = r.sum, isOpen = repOpen === i.id;
+      return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m" style="cursor:pointer" data-ro="${i.id}"><b>${esc(i.note)}</b><small style="display:block">${ago(i.opened_at)} to ${r.open ? 'now' : ago(i.closed_at)} · ${esc(r.lasted)}</small><small class="muted" style="display:block">Opened by ${esc(i.opened_by_name || '?')}${i.closed_by_name ? ' · closed by ' + esc(i.closed_by_name) : ''}</small></div><span class="tag ${r.open ? 'warn' : ''}">${r.open ? 'Open now' : 'Closed'}</span></div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px">${num(sm.total, 'Findings')}${num(sm.students, 'Students')}${num(sm.stages.resolved, 'Resolved')}${num(sm.resolvedPct + '%', 'Cleared')}</div>
+        ${r.versus ? `<small class="muted" style="display:block;margin-top:6px">${esc(r.versus)}</small>` : ''}
+        ${isOpen ? detail(r) : '<small class="muted" style="display:block;margin-top:6px">Tap the title for the full report.</small>'}</div>`; };
+    return `<p class="muted" style="margin:0 2px 8px">One report for each inspection the SAILS General Marshal opened and closed. A violation counts toward the inspection that was open when it was recorded. Every change to a violation stays in the audit trail.</p>
+      ${list.map(card).join('') || '<div class="card pad"><p class="empty">No inspection has been opened yet.</p></div>'}
+      ${outside.length ? `<div class="card pad" style="margin-bottom:10px"><b>Not tied to an inspection</b><small class="muted" style="display:block">${outsideSum.total} finding${outsideSum.total === 1 ? '' : 's'} recorded before inspections were opened and closed, or while none was open. They still count in Current violators, History and Fines.</small></div>` : ''}`;
+  }
+
   function paint() {
     const unread = D.ev.filter(e => String(e.at) > readSeen(uid)).length;
-    const T = [['notes', 'Notifications' + (unread ? ` (${unread})` : '')], ['now', 'Current violators'], ['hist', 'History'], ['fines', 'Fines']];
+    const T = [['notes', 'Notifications' + (unread ? ` (${unread})` : '')], ['now', 'Current violators'], ['hist', 'History'], ['fines', 'Fines'], ['reports', 'Reports']];
     el.innerHTML = `<div class="subtabs" role="tablist">${T.map(([id, l]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-t="${id}">${esc(l)}</button>`).join('')}</div>
       ${tab === 'notes' && unread ? '<div style="text-align:right;margin:-4px 0 8px"><button type="button" class="btn ghost sm" id="mr">Mark all read</button></div>' : ''}
-      ${{ notes, now, hist: history, fines }[tab]()}`;
+      ${{ notes, now, hist: history, fines, reports }[tab]()}`;
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; paint(); });
     el.querySelector('#mr')?.addEventListener('click', () => { writeSeen(uid, new Date().toISOString()); paint(); });
     el.querySelector('#xh')?.addEventListener('click', () => exp('hist'));
     el.querySelector('#xf')?.addEventListener('click', () => exp('fines'));
+    el.querySelectorAll('[data-ro]').forEach(b => b.onclick = () => { repOpen = repOpen === b.dataset.ro ? null : b.dataset.ro; paint(); });
+    el.querySelectorAll('[data-xr]').forEach(b => b.onclick = () => exp('rep:' + b.dataset.xr));
     const hq = el.querySelector('#hq'); if (hq) hq.oninput = () => { q = hq.value; const p = hq.selectionStart; paint(); const n = el.querySelector('#hq'); n.focus(); n.setSelectionRange(p, p); };
   }
 
