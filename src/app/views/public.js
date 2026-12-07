@@ -1,4 +1,5 @@
 import { FUNDS, fundLabel, sb, db, esc, peso, fmtDate, fmtDateTime, onSync, skeleton, modal, initials, dayLabel, share, toast, printHTML, letterhead, resizeImage, blobToDataUrl } from '../core.js';
+import { filterDocs, years as docYears, KIND_LABEL } from '../archivefilter.js';
 import { CATEGORIES, LIMITS, catLabel as tkCat, studentStatusLabel, statusTone, handlerNames, studentCounts, checkNew, checkReply, notReady as ticketsNotReady } from '../tickets.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { getTheme, setTheme, getTextSize, setTextSize } from '../display.js';
@@ -237,7 +238,7 @@ export async function renderPublic(root) {
     <main id="m" style="padding-bottom:40px">${skeleton(5)}</main>`;
   const off = onSync((s, d) => { const c = root.querySelector('#sync'); if (!c) return; c.className = 'chip ' + s;
     c.querySelector('span').textContent = { live: 'Live', syncing: 'Syncing…', offline: 'Offline', error: 'Sync error' }[s]; c.title = d || ''; });
-  let ang = 0, lastTab = '', lastTop = '', pstate = 'unsupported', tab = 'home', cal = newCalState(), data = null, animated = false, pdOpen = null;
+  let ang = 0, lastTab = '', lastTop = '', pstate = 'unsupported', tab = 'home', cal = newCalState(), data = null, animated = false, pdOpen = null, dq = '', dkind = 'all', dyear = 'all';
   const ord = n => { const r = n % 100; if (r >= 11 && r <= 13) return n + 'th'; return n + (['th','st','nd','rd'][n % 10] || 'th'); };
   const isOpen = v => v.status !== 'resolved';
   const m = root.querySelector('#m');
@@ -468,9 +469,9 @@ export async function renderPublic(root) {
       officers: () => `<div class="officers">${officers.map((o, i) => `<button class="ocard" data-o="${i}" aria-label="View ${esc(o.name)}’s profile"><div class="ph">${o.photo ? `<img src="${o.photo}" alt="${esc(o.name)}" style="object-position:${o.x}% ${o.y}%">` : esc(initials(o.name))}</div><div class="tx"><b>${esc(o.name)}</b><small>${esc(o.position)}</small></div></button>`).join('')}</div><p class="muted" style="text-align:center;font-size:.85rem">Tap an officer to see their leadership profile.</p>`,
       me: () => '',
       learn: () => '',
-      docs: () => { const dl = data.docs || [], open = pdOpen;
-        return `<p class="muted" style="margin:0 2px 8px">${t('pubDocsNote')}</p><div class="card">${dl.map(x => `<div class="row" data-dc="${x.id}" style="cursor:pointer;display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="m"><b>${esc(x.title)}</b><small>${esc([x.ref_no, fmtDate(x.on_date)].filter(Boolean).join(' · '))}</small></div><span class="muted">${open === x.id ? '▾' : '›'}</span></div>
-          ${open === x.id ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(x.body || '')}</div>${x.link ? `<p style="margin:8px 0 0"><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${t('pubDocsOpen')}</a></p>` : ''}` : ''}</div>`).join('') || `<div class="empty"><b>${t('pubDocsNone')}</b></div>`}</div>`; },
+      docs: () => { const all = data.docs || [], dl = filterDocs(all, { q: dq, kind: dkind, year: dyear }), open = pdOpen, kinds = [...new Set(all.map(x => x.kind))].filter(k => KIND_LABEL[k]);
+        return `<p class="muted" style="margin:0 2px 8px">${t('pubDocsNote')}</p>${all.length > 4 ? `<div class="card pad ar-filters"><label for="dq-q" class="sr-only">${LL('Search', 'Pangita')}</label><input id="dq-q" type="search" value="${esc(dq)}" placeholder="${esc(LL('Search title, reference or text', 'Pangita sa titulo, reference o sulod'))}" autocomplete="off"><div class="ar-row"><select id="dq-k" aria-label="${esc(LL('Kind', 'Matang'))}"><option value="all">${LL('All kinds', 'Tanang matang')}</option>${kinds.map(k => `<option value="${k}"${dkind === k ? ' selected' : ''}>${esc(KIND_LABEL[k])}</option>`).join('')}</select><select id="dq-y" aria-label="${esc(LL('Year', 'Tuig'))}"><option value="all">${LL('Any year', 'Bisan unsang tuig')}</option>${docYears(all).map(y => `<option value="${y}"${dyear === y ? ' selected' : ''}>${y}</option>`).join('')}</select></div></div>` : ''}<div class="card">${dl.map(x => `<div class="row" data-dc="${x.id}" style="cursor:pointer;display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="m"><b>${esc(x.title)}</b><small>${esc([x.ref_no, fmtDate(x.on_date)].filter(Boolean).join(' · '))}</small></div><span class="muted">${open === x.id ? '▾' : '›'}</span></div>
+          ${open === x.id ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(x.body || '')}</div>${x.link ? `<p style="margin:8px 0 0"><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${t('pubDocsOpen')}</a></p>` : ''}` : ''}</div>`).join('') || `<div class="empty"><b>${all.length ? LL('No document matches your search.', 'Walay dokumento nga motakdo sa imong gipangita.') : t('pubDocsNone')}</b></div>`}</div>`; },
       bulletin: () => `${calendarHTML(data.coa || [], cal)}<p style="margin:10px 2px"><a href="https://www.facebook.com/profile.php?id=61593577524416" target="_blank" rel="noopener">${t('fbLink')}</a></p>`,
     };
     m.innerHTML = `${tab === 'home' && (data.ann || []).length ? `<div class="notices">${data.ann.map(a => `<div class="notice ${a.pinned ? 'pin' : ''}"><b>${a.pinned ? '📌 ' : '📣 '}${esc(a.title)}</b>${a.body ? `<p>${esc(a.body)}</p>` : ''}</div>`).join('')}</div>` : ''}${tab === 'home' ? alertBar() + homeHTML() : ''}
@@ -483,6 +484,9 @@ export async function renderPublic(root) {
     if (tab === 'bulletin') wireCalendar(m.querySelector('#sec'), cal, paint);
     m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; lastIn[groupOf(tab)[0]] = tab; paint(); window.scrollTo({ top: 0 }); });
     m.querySelectorAll('.bnav [data-g]').forEach(b => b.onclick = () => { const g = GROUPS.find(x => x[0] === b.dataset.g); tab = lastIn[g[0]] && shown(g).includes(lastIn[g[0]]) ? lastIn[g[0]] : shown(g)[0]; paint(); window.scrollTo({ top: 0 }); });
+    const dqi = m.querySelector('#dq-q'); if (dqi) dqi.oninput = () => { dq = dqi.value; const pos = dqi.selectionStart; paint(); const n = document.querySelector('#dq-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    m.querySelector('#dq-k')?.addEventListener('change', e => { dkind = e.target.value; paint(); });
+    m.querySelector('#dq-y')?.addEventListener('change', e => { dyear = e.target.value; paint(); });
     m.querySelectorAll('[data-dc]').forEach(b => b.onclick = e => { if (e.target.closest('a')) return; pdOpen = pdOpen === b.dataset.dc ? null : b.dataset.dc; paint(); });
     m.querySelectorAll('[data-rq]').forEach(b => b.onclick = () => askRecord(b.dataset.rq));
     m.querySelector('#rq-new')?.addEventListener('click', () => askRecord());

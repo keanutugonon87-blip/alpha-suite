@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, fmtDate, fmtDateTime, toast, modal, skeleton, confirmDialog } from '../core.js';
+import { filterDocs, years, owners, detailRows, historyLines, historyNotReady } from '../archivefilter.js';
 
 /* Archives: the official minutes and other non-confidential documents that the students can read in Records.
    The SAILS Secretary writes them, the SAILS VP Internal reviews them, and the SAILS President gives the final decision and publishes them to everyone.
@@ -9,7 +10,8 @@ const missing = e => /relation|schema cache|does not exist|function/i.test(e?.me
 
 export async function mountArchives(el, ctx) {
   const isSec = ctx.profile.role === 'secretary', isPres = ctx.profile.real === 'sails_president', isVpi = ctx.profile.role === 'vp_internal' && !isPres, isCS = ctx.profile.role === 'class_secretary';
-  let rows = [], appeals = [], kind = 'all', open = null;
+  let rows = [], appeals = [], kind = 'all', open = null, q = '', year = 'all', owner = 'all';
+  const isStaff = isSec || isVpi || isPres, filtered = () => q.trim() || kind !== 'all' || year !== 'all' || owner !== 'all';
   el.innerHTML = skeleton(3);
   async function load() {
     const r = await sb.from('v2_archive').select('*').order('on_date', { ascending: false }).order('created_at', { ascending: false }).limit(300);
@@ -31,20 +33,30 @@ export async function mountArchives(el, ctx) {
     return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m" style="cursor:pointer" data-open="${r.id}"><b>${esc(r.title)}</b><small>${esc([r.ref_no, KINDS[r.kind], fmtDate(r.on_date + 'T00:00:00+08:00')].filter(Boolean).join(' · '))}</small></div><span class="tag ${tone}">${word}</span></div>
       <small class="muted" style="display:block;margin-top:4px">By ${esc(r.created_by_name || 'SAILS Secretary')}${r.vpi_at ? ` · reviewed by ${esc(r.vpi_name || 'SAILS VP Internal')}` : ''}${r.published_at ? ` · approved by ${esc(r.decided_by_name || 'SAILS President')} ${fmtDateTime(r.published_at)}` : r.submitted_at && ['review', 'pending'].includes(r.status) ? ' · sent ' + fmtDateTime(r.submitted_at) : ''}</small>
       ${r.note && r.status === 'returned' ? `<p style="margin:8px 0 0"><b>${esc(r.decided_by_name || 'SAILS President')}:</b> ${esc(r.note)}</p>` : ''}
-      ${isOpen ? `${r.body ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.body)}</div>` : ''}${r.link ? `<p style="margin:8px 0 0"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Open the document</a></p>` : ''}` : `<small class="muted" style="display:block;margin-top:4px">Tap the title to read it.</small>`}
+      ${isOpen ? `${r.body ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.body)}</div>` : ''}${r.link ? `<p style="margin:8px 0 0"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Open the document</a></p>` : ''}<dl class="ar-meta">${detailRows(r, fmtDateTime).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${isStaff ? `<button class="btn ghost sm" data-a="hist" data-id="${r.id}">History of changes</button>` : ''}` : `<small class="muted" style="display:block;margin-top:4px">Tap the title to read it and see the details.</small>`}
       ${acts.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${acts.join('')}</div>` : ''}${apHtml}</div>`;
   };
   function draw() {
-    const need = rows.filter(r => isSec ? ['draft', 'returned'].includes(r.status) : isVpi ? r.status === 'review' : isPres && r.status === 'pending');
-    const wait = rows.filter(r => ['review', 'pending'].includes(r.status) && !need.includes(r));
-    const pub = rows.filter(r => r.status === 'published' && (kind === 'all' || r.kind === kind));
+    const f = { q, kind, year, owner }, keep = list => filterDocs(list, f);
+    const need = keep(rows.filter(r => isSec ? ['draft', 'returned'].includes(r.status) : isVpi ? r.status === 'review' : isPres && r.status === 'pending'));
+    const wait = keep(rows.filter(r => ['review', 'pending'].includes(r.status) && !(isSec ? ['draft', 'returned'].includes(r.status) : isVpi ? r.status === 'review' : isPres && r.status === 'pending')));
+    const allPub = rows.filter(r => r.status === 'published'), pub = keep(allPub);
     const sect = (h, list) => list.length ? `<h4 style="margin:14px 2px 6px">${h} (${list.length})</h4>${list.map(card).join('')}` : '';
+    const opt = (v, cur, label) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
     el.innerHTML = `<p class="muted" style="margin:0 2px 8px">The official minutes and other non-confidential documents. The SAILS Secretary writes them, the SAILS VP Internal reviews them, and the SAILS President gives the final decision. Once approved, every student can read them in Records.${isCS ? ' You can read them and send an appeal when something is wrong.' : ''}</p>
       ${isSec ? '<div class="bar"><span class="grow"></span><button class="btn gold sm" id="ar-new">+ New document</button></div>' : ''}
+      <div class="card pad ar-filters"><label for="ar-q" class="sr-only">Search</label><input id="ar-q" type="search" value="${esc(q)}" placeholder="Search title, reference, owner or text" autocomplete="off">
+        <div class="ar-row"><select id="ar-k" aria-label="Kind"><option value="all">All kinds</option>${Object.entries(KINDS).map(([k, n]) => opt(k, kind, n)).join('')}</select>
+        <select id="ar-y" aria-label="Year"><option value="all">Any year</option>${years(rows).map(y => opt(y, year, y)).join('')}</select>
+        <select id="ar-o" aria-label="Added by"><option value="all">Anyone</option>${owners(rows).map(o => opt(o, owner, o)).join('')}</select></div>
+        ${filtered() ? `<small class="muted">${need.length + wait.length + pub.length} document${need.length + wait.length + pub.length === 1 ? '' : 's'} match · <button class="linklike" id="ar-clear" type="button">Clear filters</button></small>` : ''}</div>
       ${sect(isSec ? 'Needs you' : 'Waiting for your approval', need)}${sect('In review', wait)}
       <h4 style="margin:14px 2px 6px">Published</h4>
-      <select id="ar-k" style="margin-bottom:10px"><option value="all">All kinds</option>${Object.entries(KINDS).map(([k, n]) => `<option value="${k}"${kind === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      ${pub.length ? pub.map(card).join('') : '<div class="card pad"><p class="empty">Nothing published yet.</p></div>'}`;
+      ${pub.length ? pub.map(card).join('') : `<div class="card pad"><p class="empty">${allPub.length ? 'No published document matches these filters.' : 'Nothing published yet.'}</p></div>`}`;
+    const qi = el.querySelector('#ar-q'); qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; draw(); const n = el.querySelector('#ar-q'); n.focus(); n.setSelectionRange(pos, pos); };
+    el.querySelector('#ar-y').onchange = e => { year = e.target.value; draw(); };
+    el.querySelector('#ar-o').onchange = e => { owner = e.target.value; draw(); };
+    el.querySelector('#ar-clear')?.addEventListener('click', () => { q = ''; kind = 'all'; year = 'all'; owner = 'all'; draw(); });
     el.querySelector('#ar-k').onchange = e => { kind = e.target.value; draw(); };
     el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { open = open === b.dataset.open ? null : b.dataset.open; draw(); });
     el.querySelector('#ar-new')?.addEventListener('click', () => form(null));
@@ -74,10 +86,18 @@ export async function mountArchives(el, ctx) {
       m.querySelector('#f').onsubmit = async e => { e.preventDefault(); try { await go(new FormData(e.target).get('n')); close(); load(); } catch (x) { m.querySelector('#er').textContent = x.message; } };
     });
   }
+  async function history(r) {
+    let ev; try { ev = historyLines(await db(sb.rpc('v2_archive_history', { p_id: r.id }))); }
+    catch (x) { return toast(historyNotReady(x) ? 'The history needs the v99 SQL in Supabase first.' : x.message, true); }
+    modal(`<h3 style="margin:0 0 2px">History of changes</h3><p class="muted" style="margin:0 0 8px">${esc(r.title)}</p>
+      ${ev.length ? `<ol class="ar-hist">${ev.map(e => `<li><span>${esc(e.text)}</span><small>${esc(fmtDateTime(e.at))}</small></li>`).join('')}</ol>` : '<p class="empty">No changes are recorded for this document.</p>'}
+      <button class="btn ghost" id="hx" style="width:100%;margin-top:12px">Close</button>`, (m, close) => { m.querySelector('#hx').onclick = close; });
+  }
   async function act(a, r, apId) {
     if (a === 'answer') return reason('Answer the appeal', n => db(sb.rpc('v2_archive_appeal_resolve', { p_id: apId, p_reply: n })).then(() => toast('Answered')), 'Send answer', 'Your answer');
     if (!r) return;
     try {
+      if (a === 'hist') return history(r);
       if (a === 'edit') return form(r);
       if (a === 'send') { await db(sb.rpc('v2_archive_submit', { p_id: r.id })); toast('Sent to the SAILS VP Internal'); return load(); }
       if (a === 'vok') { await db(sb.rpc('v2_archive_review', { p_id: r.id, p_ok: true, p_note: null })); toast('Sent to the SAILS President'); return load(); }
