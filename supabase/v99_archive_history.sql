@@ -1,4 +1,4 @@
--- v99: history of changes for an archive document (blueprint 6.7 "version history").
+-- v99 (APPLIED live 7 Dec 2026): history of changes for an archive document (blueprint 6.7 "version history").
 -- Read-only. The Secretary, the VP Internal and the President (the three offices that already read every archive row)
 -- can see who did what to one document and when: created, edited (which parts), sent for review, reviewed, approved, returned, taken down.
 -- It reads the existing audit trail; it never shows the text itself, only which parts changed. Needs v86, v87 and the audit trigger on v2_archive.

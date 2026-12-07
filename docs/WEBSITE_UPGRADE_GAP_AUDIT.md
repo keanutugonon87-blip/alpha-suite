@@ -107,7 +107,7 @@ Status: APPLIED live 7 Dec 2026. Checked afterwards: both tables have row-level 
 
 v97 (fund request supporting documents): APPLIED live 7 Dec 2026. Checked afterwards: the `attachments` and `attachment_count` columns and the guard trigger exist, the audit function swaps a photo list for its count, and no fund request exists yet.
 
-## Section 6.7 Archives and Documents: frontend DONE, database step v99 PROPOSED (not applied)
+## Section 6.7 Archives and Documents: frontend DONE, database step v99 APPLIED 7 Dec 2026
 
 What the blueprint asks and where it stands:
 - **Categories**: already there (minutes, resolution, CBL, membership, election, plan, accomplishment, financial, inventory, other). "Memoranda" and "forms" are not categories yet; adding them is a one-line database change plus the list in `archivefilter.js` and `archives.js`, to do once the organization's real list is confirmed.
@@ -118,3 +118,4 @@ What the blueprint asks and where it stands:
 - **Retention and deletion**: no new delete or retention action was added, as the blueprint requires approval first. The existing rule stays: only the Secretary can delete, and only a draft or returned document.
 
 `supabase/v99_archive_history.sql`: one read-only function, with an undo line at the bottom.
+Status: v99 APPLIED live 7 Dec 2026. Checked afterwards: the function exists, runs as its owner, signed-in accounts can call it (the function itself refuses anyone but the Secretary, VP Internal and President) and anonymous visitors cannot.
