@@ -140,3 +140,15 @@ What "Inspection" is in this app: the SAILS General Marshal opens an inspection,
 - Checked: two rolled-back trials (who may assign, forged names, unknown officer, past date, closed finding, status changes keep the assignment, note over 300, 3-photo limit, wrong file type, edit and delete refused, anonymous refused, audit has no photo), then the screens on phone and desktop in light and dark with mock data.
 
 Still not built: **checklist per inspection** (the requirements that were checked, so a "passed" requirement is recorded and not only the failures). It is a bigger change: an inspection gets a list of requirements and each scan records pass or fail. Tell me if you want it.
+
+## Section 6.9 Request Logs & Audit Trail: filters, paging and export DONE (no database change); richer context needs your decision
+
+Already met before this step (checked): the President's Audit trail lists who did what and when, with date range, person, group and text filters; it is read-only in the screen, and the five audit tables have no update or delete rule for ordinary users; only the President (and, for the Request log, the Secretary and VP Internal) can open it. Photos and old/new row contents are never loaded into this screen.
+
+Built now (`src/app/auditfilter.js`, 11 tests; `src/app/views/audit.js`):
+- **Module filter** (Violations, Money entries, Students, Accounts, Fund requests, Archives, Help desk, Inspections and so on) and **Action filter** (Created, Changed, Deleted, Access decisions, Other). Both combine with the date, person, group and search filters, and the module name is searchable.
+- **"Show 100 more"** replaces the old hard cap of 200 entries; the screen now loads up to 600 record changes and 300 admin and role entries.
+- **Excel export** of exactly what the filters show (when, by, module, what happened, detail); every export is itself written to the request log (`v2_log_export`).
+
+Not built, needs your decision because it needs a database function (same pattern as v99): the blueprint also asks for the *target record* and *outcome/context* of each entry (for example "violation: status pending to resolved", or which fields of a student record changed). The screen cannot show that today because it deliberately never reads the old and new row contents, which can hold personal data. A small read-only function (proposed name v101 or later) could return only safe context (status before and after, names of the fields that changed) to the President. Tell me if you want it.
+
