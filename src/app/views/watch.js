@@ -2,12 +2,14 @@ import { t, getLang } from '../i18n.js';
 import { studentSearch, sb, db, watch, esc, fmtDate, toast, modal, skeleton, safeWrite, uuid, todayISO, confirmDialog, resizeImage, blobToDataUrl, askText } from '../core.js';
 import { exportXLSX } from '../xlsx.js';
 import { scanLoop, showReceipt } from '../qr.js';
+import { openFollowup, photoData, savePhoto, needV100 } from './followup.js';
+import { NOTE_MAX, WRITE_ROLES, canAssign, dueState, followLine, cleanNote } from '../followup.js';
 
 const FINE = 25;
 const ordinal = n => { const r = n % 100; if (r >= 11 && r <= 13) return n + 'th'; return n + (['th','st','nd','rd'][n % 10] || 'th'); };
 const peso0 = n => '₱' + Number(n).toLocaleString('en-PH');
 const ATT = /flag|log\s*in|log\s*out|event log/i;   // attendance and event standards, kept apart from grooming and uniform violations
-const VCOLS = 'id,member_id,standard_id,occurred_on,source,status,reported_by,resolve_requested_by,forwarded_by,resolved_by,created_at,updated_at,excuse_note,excuse_status,excuse_by,excuse_decided_by';
+const VCOLS = 'id,member_id,standard_id,occurred_on,source,status,reported_by,resolve_requested_by,forwarded_by,resolved_by,created_at,updated_at,excuse_note,excuse_status,excuse_by,excuse_decided_by,note,assigned_to,assigned_name,due_on';
 const needV19 = e => /column|schema cache|does not exist/i.test(e.message || '') ? 'Run the v19 SQL in Supabase first (supabase/v19_constitution_fines.sql).' : e.message;
 const sanction = n => n === 1 ? '1st Offense: Verbal Warning' : `${ordinal(n)} Offense: Fine (₱${FINE})`;
 const STATUS = { awaiting_approval:['awaiting approval','warn'], pending:['pending','bad'], resolve_requested:['resolve requested','warn'], resolve_forwarded:['awaiting VP approval','warn'], resolved:['resolved','ok'], rejected:['rejected',''] };
@@ -16,6 +18,7 @@ export async function mountWatch(el, ctx) {
   const r = ctx.profile.role, name = ctx.profile.full_name;
   const canReport = ctx.can('mayor','vice_mayor','secretary','marshall','sails','general_marshal','dept_marshal');
   const canApprove = ctx.can('mayor','vice_mayor');
+  const canNote = ctx.can(...WRITE_ROLES) && ctx.profile.real !== 'sails_president', canAssignHere = canNote && canAssign(r, ctx.profile.real);   // the President can read violations but the database lets only the writing roles change them
   const TK = 'alpha-f-watch-tab', openSet = new Set();
   let tab = (() => { try { const t = localStorage.getItem(TK); return ['ledger', 'standing', 'standards', 'inspection'].includes(t) ? t : 'ledger'; } catch { return 'ledger'; } })(), q = '';
   el.innerHTML = skeleton(5);
@@ -43,8 +46,8 @@ export async function mountWatch(el, ctx) {
     const open = viol.filter(v => ['pending','resolve_requested','resolve_forwarded'].includes(v.status));
     const awaiting = viol.filter(v => v.status === 'awaiting_approval');
 
-    const vrow = v => { const [lbl0, cls] = STATUS[v.status] || [v.status, '']; const lbl = getLang() === 'ceb' ? t({ pending: 'sPending', awaiting_approval: 'sAwaiting', resolve_requested: 'sResReq', resolve_forwarded: 'sFwd', resolved: 'sResolved', rejected: 'sRejected' }[v.status] || 'x') : lbl0; return `<div class="row stk vw"><div class="m"><b>${esc(mname(v.member_id))} <span class="tag ${cls}">${lbl}</span></b>
-      <small>${esc(std(v.standard_id)?.title || 'Violation')} · ${fmtDate(v.occurred_on)} · ${sanctionOf(v)}${paid.has(v.id) ? ' · fine paid' : ''}${v.excuse_status === 'pending' ? ' · excuse letter waiting' : v.excuse_status === 'rejected' ? ' · excuse rejected' : ''}${v.reported_by ? ` · by ${esc(v.reported_by)}` : ''}</small></div>
+    const vrow = v => { const [lbl0, cls] = STATUS[v.status] || [v.status, '']; const ds = dueState(v, todayISO()), fl = followLine(v, todayISO(), fmtDate); const lbl = getLang() === 'ceb' ? t({ pending: 'sPending', awaiting_approval: 'sAwaiting', resolve_requested: 'sResReq', resolve_forwarded: 'sFwd', resolved: 'sResolved', rejected: 'sRejected' }[v.status] || 'x') : lbl0; return `<div class="row stk vw"><div class="m"><b>${esc(mname(v.member_id))} <span class="tag ${cls}">${lbl}</span>${ds === 'overdue' ? ' <span class="tag bad">overdue</span>' : ds === 'today' || ds === 'soon' ? ' <span class="tag warn">due soon</span>' : ''}</b>
+      <small>${esc(std(v.standard_id)?.title || 'Violation')} · ${fmtDate(v.occurred_on)} · ${sanctionOf(v)}${paid.has(v.id) ? ' · fine paid' : ''}${v.excuse_status === 'pending' ? ' · excuse letter waiting' : v.excuse_status === 'rejected' ? ' · excuse rejected' : ''}${v.reported_by ? ` · by ${esc(v.reported_by)}` : ''}${fl ? ` · ${esc(fl)}` : ''}</small>${v.note ? `<small class="fu-note">“${esc(v.note)}”</small>` : ''}</div>
       <div class="acts">${actions(v)}</div></div>`; };
     function actions(v) {
       const a = [];
@@ -56,6 +59,7 @@ export async function mountWatch(el, ctx) {
       if (isCounted(v) && s?.fine && !paid.has(v.id) && v.excuse_status !== 'accepted' && ctx.collects) a.push(`<button class="btn gold sm" data-act="collect" data-id="${v.id}">Collect ${peso0(s.fine)}</button>`);
       if (isCounted(v) && !s?.kind && !v.excuse_status && canReport) a.push(`<button class="btn ghost sm" data-act="excuse" data-id="${v.id}">Excuse letter</button>`);
       if (v.excuse_status === 'pending' && canApprove) a.push(`<button class="btn gold sm" data-act="review" data-id="${v.id}">Review excuse</button>`);
+      if (canReport || canAssignHere) a.push(`<button class="btn ghost sm" data-act="follow" data-id="${v.id}">Follow-up</button>`);
       if (ctx.can('mayor')) a.push(`<button class="btn ghost sm" data-act="del" data-id="${v.id}">Delete</button>`);
       return a.join('');
     }
@@ -174,6 +178,7 @@ export async function mountWatch(el, ctx) {
         location.hash = '#/staff/treasury'; return; }
       if (a === 'excuse') return void excuseForm(viol.find(x => x.id === id), mname, std);
       if (a === 'review') return void reviewExcuse(viol.find(x => x.id === id), mname, std);
+      if (a === 'follow') { const v = viol.find(x => x.id === id); return void openFollowup(ctx, v, { who: mname(v.member_id), what: std(v.standard_id)?.title || 'Violation', canNote, after: () => draw().catch(() => {}) }); }
       const patch = { approve:{ status:'pending' }, reject:{ status:'rejected' }, reqres:{ status:'resolve_requested', resolve_requested_by:`${r} ${name}` },
         forward:{ status:'resolve_forwarded', forwarded_by:`${r} ${name}` }, resolve:{ status:'resolved', resolved_by:`${r} ${name}` } }[a];
       try {
@@ -192,12 +197,16 @@ export async function mountWatch(el, ctx) {
       <label>Standard</label><select name="s" required><option value="">Select…</option>${standards.map(s=>`<option value="${s.id}">${esc(s.title)}${s.fine ? ` (₱${s.fine} fine)` : ''}</option>`).join('')}</select>
       <div class="chips" id="rs">${recent().map(([k, l]) => `<button type="button" data-k="${k}">${esc(l)}</button>`).join('')}</div>
       <label>Date</label><input name="d" type="date" required value="${todayISO()}">
+      <label>Note (optional)</label><textarea name="n" rows="2" maxlength="${NOTE_MAX}" placeholder="What you saw"></textarea>
+      <label>Photo (optional)</label><input name="p" type="file" accept="image/*">
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" style="flex:1">Submit</button><button type="button" class="btn ghost" id="cx">Cancel</button></div><div class="err" id="er"></div></form>`,
       (m, close) => { m.querySelector('#cx').onclick = close; studentSearch(m.querySelector('[name=m]'), members.filter(x => x.status === 'active'));
         m.querySelectorAll('#rs [data-k]').forEach(b => b.onclick = () => { const [mi, si] = b.dataset.k.split('|'); m.querySelector('[name=m]').value = mi; m.querySelector('[name=s]').value = si; });
         m.querySelector('#rf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
-          try { remember(f.get('m'), f.get('s'), members, standards); const res = await safeWrite('v2_violations', { id: uuid(), member_id: f.get('m'), standard_id: f.get('s'), occurred_on: f.get('d'), reported_by: `${r} ${name}`, status: canApprove ? 'pending' : 'awaiting_approval' });
-            toast(res.queued ? 'No signal — saved on this device, will send automatically' : canApprove ? 'Recorded' : 'Submitted for approval'); close(); draw().catch(() => {}); } catch (x) { m.querySelector('#er').textContent = x.message; } }; });
+          try { remember(f.get('m'), f.get('s'), members, standards); const note = cleanNote(f.get('n')), file = f.get('p'), pic = file && file.size ? await photoData(file) : null, id = uuid();
+            const res = await safeWrite('v2_violations', { id, member_id: f.get('m'), standard_id: f.get('s'), occurred_on: f.get('d'), reported_by: `${r} ${name}`, status: canApprove ? 'pending' : 'awaiting_approval', ...(note ? { note } : {}) });
+            let extra = ''; if (pic) { if (res.queued) extra = ' (photo not saved: add it later with Follow-up)'; else { try { await savePhoto(id, pic); } catch (x) { extra = ' (photo not saved: ' + needV100(x) + ')'; } } }
+            toast((res.queued ? 'No signal — saved on this device, will send automatically' : canApprove ? 'Recorded' : 'Submitted for approval') + extra); close(); draw().catch(() => {}); } catch (x) { m.querySelector('#er').textContent = x.message; } }; });
   }
   // Inspection: pick one standard, tap the students who failed it, record them all at once.
   function inspect(members, standards) {
@@ -228,10 +237,10 @@ export async function mountWatch(el, ctx) {
   function scanInspect(members, standards) {
     const act = members.filter(x => x.status === 'active'), byId = Object.fromEntries(act.map(x => [x.id, x]));
     const checkable = standards.filter(x => !x.kind && !ATT.test(x.title));       // grooming and uniform standards only
-    let stage = 'scan', pending = null, busy = false, last = '', lastAt = 0, lastOk = false, dateV = todayISO();
+    let stage = 'scan', pending = null, busy = false, last = '', lastAt = 0, lastOk = false, dateV = todayISO(), noteV = '', photoFile = null;
     const checked = new Set(), hist = []; let nFail = 0;
     const status = canApprove ? 'pending' : 'awaiting_approval';
-    const write = async (mid, sid, d) => { const id = uuid(); await safeWrite('v2_violations', { id, member_id: mid, standard_id: sid, occurred_on: d, reported_by: `${r} ${name}`, status }); return id; };
+    const write = async (mid, sid, d, note) => { const id = uuid(), res = await safeWrite('v2_violations', { id, member_id: mid, standard_id: sid, occurred_on: d, reported_by: `${r} ${name}`, status, ...(note ? { note } : {}) }); return { id, queued: res.queued }; };
     const peso1 = n => '₱' + Number(n).toLocaleString('en-PH');
     const m = modal(`<div class="scn full">
       <div class="scn-h"><b>Scan inspection</b><span class="steps" id="stp"></span><button type="button" class="x" id="sx" aria-label="Close">✕</button></div>
@@ -263,9 +272,9 @@ export async function mountWatch(el, ctx) {
           <div class="cats">${checkable.map(x => `<button type="button" data-f="${x.id}" class="${bad.has(x.id) ? 'on' : ''}"><b>${esc(x.title)}</b>${x.fine ? `<small>${peso1(x.fine)} fine</small>` : ''}</button>`).join('')}</div></div>
           <div class="scn-b stick"><button class="btn ghost big" id="bk">‹ Cancel</button><button class="btn ghost big" id="ps">✓ Passed</button><button class="btn gold big" id="nx"${bad.size ? '' : ' disabled'}>Review ›</button></div>`;
         g.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { bad.has(b.dataset.f) ? bad.delete(b.dataset.f) : bad.add(b.dataset.f); catPane(); });
-        $('#bk').onclick = () => { pending = null; say('Cancelled. Scan the next card.'); go('scan'); };
+        $('#bk').onclick = () => { pending = null; noteV = ''; photoFile = null; say('Cancelled. Scan the next card.'); go('scan'); };
         $('#nx').onclick = () => go('fin');
-        $('#ps').onclick = () => { const mid = pending.id, nm = pending.name; checked.add(mid); hist.unshift({ label: `${nm} · passed`, undo: async () => { checked.delete(mid); } }); pending = null; say(`${nm} passed. Scan the next card.`, 'ok'); go('scan'); };
+        $('#ps').onclick = () => { const mid = pending.id, nm = pending.name; noteV = ''; photoFile = null; checked.add(mid); hist.unshift({ label: `${nm} · passed`, undo: async () => { checked.delete(mid); } }); pending = null; say(`${nm} passed. Scan the next card.`, 'ok'); go('scan'); };
       }
       /* stage 3: check and submit */
       function finPane() {
@@ -273,13 +282,18 @@ export async function mountWatch(el, ctx) {
         say('Check the report, then submit it.');
         g.innerHTML = `<div class="stg"><p class="who">${esc(pending.name)}</p><p class="muted">Check the report, then submit.</p>
           <div class="card pad">${rows.map(x => `<div class="fr"><span>${esc(x.title)}</span><b>${x.fine ? peso1(x.fine) : 'usual rule'}</b></div>`).join('')}${total ? `<div class="fr tot"><span>Fines</span><b>${peso1(total)}</b></div>` : ''}</div>
-          <p class="muted" style="margin:6px 0">${canApprove ? 'Saved straight away.' : 'Goes to the Mayor or Vice Mayor for approval.'}</p><label>Date</label><input id="sd" type="date" value="${dateV}"></div>
+          <p class="muted" style="margin:6px 0">${canApprove ? 'Saved straight away.' : 'Goes to the Mayor or Vice Mayor for approval.'}</p><label>Date</label><input id="sd" type="date" value="${dateV}">
+          <label for="sn">Note (optional)</label><textarea id="sn" rows="2" maxlength="${NOTE_MAX}" placeholder="What you saw">${esc(noteV)}</textarea>
+          <label>Photo (optional)</label>${photoFile ? `<p style="margin:2px 0">${esc(photoFile.name)} is attached to each finding. <button type="button" class="linklike" id="sprm">Remove</button></p>` : '<input id="sp" type="file" accept="image/*">'}<small class="muted" style="display:block">A photo cannot be changed or removed after it is saved.</small></div>
           <div class="scn-b stick"><button class="btn ghost big" id="bk">‹ Edit</button><button class="btn gold big" id="ok" style="flex:2">Submit report</button></div>`;
-        $('#sd').onchange = e => { dateV = e.target.value || todayISO(); }; $('#bk').onclick = () => go('cat');
-        $('#ok').onclick = async () => { $('#ok').disabled = true; const nm = pending.name, mid = pending.id, bad = pending.bad, ids = [];
-          try { for (const sid of bad) ids.push(await write(mid, sid, dateV)); checked.add(mid); nFail++;
+        $('#sd').onchange = e => { dateV = e.target.value || todayISO(); }; $('#sn').oninput = e => { noteV = e.target.value; }; if ($('#sp')) $('#sp').onchange = e => { photoFile = e.target.files[0] || null; finPane(); }; if ($('#sprm')) $('#sprm').onclick = () => { photoFile = null; finPane(); }; $('#bk').onclick = () => go('cat');
+        $('#ok').onclick = async () => { $('#ok').disabled = true; const nm = pending.name, mid = pending.id, bad = pending.bad, ids = [], note = cleanNote(noteV); let skipped = '';
+          try { const pic = photoFile ? await photoData(photoFile) : null; let offline = false;
+            for (const sid of bad) { const w = await write(mid, sid, dateV, note); ids.push(w.id); offline = offline || w.queued; }
+            if (pic) { if (offline) skipped = ' The photo was not saved (no signal). Add it later with Follow-up.'; else { try { for (const id of ids) await savePhoto(id, pic); } catch (x) { skipped = ' The photo was not saved: ' + needV100(x); } } }
+            noteV = ''; photoFile = null; checked.add(mid); nFail++;
             hist.unshift({ label: `${nm} · ${bad.size} failed`, undo: async () => { for (const id of ids) await db(sb.from('v2_violations').delete().eq('id', id)); checked.delete(mid); nFail--; } });
-            pending = null; say(`Report submitted for ${nm}. Scan the next card.`, 'ok'); go('scan'); draw().catch(() => {}); }
+            pending = null; say(`Report submitted for ${nm}.${skipped} Scan the next card.`, skipped ? 'warn' : 'ok'); go('scan'); draw().catch(() => {}); }
           catch (x) { toast(x.message, true); $('#ok').disabled = false; } };
       }
       function got(s0) {

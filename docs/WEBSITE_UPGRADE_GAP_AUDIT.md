@@ -120,20 +120,23 @@ What the blueprint asks and where it stands:
 `supabase/v99_archive_history.sql`: one read-only function, with an undo line at the bottom.
 Status: v99 APPLIED live 7 Dec 2026. Checked afterwards: the function exists, runs as its owner, signed-in accounts can call it (the function itself refuses anyone but the Secretary, VP Internal and President) and anonymous visitors cannot.
 
-## Section 6.8 Inspection and Compliance: reports DONE (no database change); notes, evidence, due dates and a named person need your decision
+## Section 6.8 Inspection and Compliance: reports and finding follow-up DONE (v100 APPLIED); checklist per inspection still needs your decision
 
 What "Inspection" is in this app: the SAILS General Marshal opens an inspection, Class and SAILS Marshals scan students' QR cards and record violations against the 17 standards (uniform, grooming and so on), then each finding goes through approval, a resolve request, VP approval and resolved. Open and close, current violators, history and fines were already built.
 
-Built now (`src/app/inspreport.js`, 8 tests; **Reports** tab in the Inspection monitor, shown to the President, Class Mayor and the Watch screen's Inspection tab):
+**Reports** (no database change; `src/app/inspreport.js`, 9 tests; **Reports** tab in the Inspection monitor, shown to the President, Class Mayor and the Watch screen's Inspection tab):
 - One report per inspection: when it ran and for how long, who opened and closed it, findings, students, how many are resolved, and how it compares with the previous inspection (not shown while it is still open).
-- Tap a report for findings by requirement, by classroom, and by corrective-action stage (Open, Resolve requested, Waiting for the VP, Resolved), plus violations still waiting for approval or rejected (not counted as findings) and accepted excuses.
-- Excel per inspection (Summary, By classroom, Findings sheets), and each export is written to the request log through `v2_log_export` (v96).
+- Tap a report for findings by requirement, by classroom, and by corrective-action stage (Open, Resolve requested, Waiting for the VP, Resolved), plus violations still waiting for approval or rejected (not counted as findings), accepted excuses and findings past their due date.
+- Excel per inspection (Summary, By classroom, Findings sheets; the Findings sheet now also has the note, the person who must clear it and the date), and each export is written to the request log through `v2_log_export` (v96).
 - A violation counts toward the inspection that was open when it was recorded. Live data note: the only inspection so far (the sample, 8 to 30 Nov) covers 10 of the 87 violations, because inspections were only tracked from v58. The other 77 show as "Not tied to an inspection". Inspections from now on are tied automatically, because Marshals can scan only while one is open.
-- Audit trail: every violation change already goes to the audit trail (v2_audit, append-only). Reports read the same records and change nothing.
 
-Not built, because it changes how Marshals scan students every day and the database, so it needs your decision first:
-1. **Notes on a finding** (what the Marshal saw).
-2. **Evidence photo** attached to a finding (stored small, left out of the audit trail like other photos).
-3. **Responsible person and due date** for the corrective action (for example the Class Marshal must clear it by a date; overdue findings flagged).
-4. **Checklist per inspection** (the requirements that were checked, so a "passed" requirement is recorded and not only the failures).
-Proposed shape if you want it: v100 adds `note`, `evidence` (named `photo`), `assigned_to`, `due_on` to `v2_violations` with the same length and size limits as v98; the scan screen gets an optional note and photo; the monitor shows overdue findings. Item 4 is a bigger change (an inspection has a list of requirements, and each scan records pass or fail), so it would be a separate step. Tell me which of these you want, if any.
+**Follow-up on a finding** (v100, `supabase/v100_violation_followup.sql`, `src/app/followup.js` with 9 tests, `src/app/views/followup.js`):
+- v100 did not exist as a file before this step; it was only the proposal that stood here. It was written from that proposal, trialled on the live database inside a transaction that was rolled back, then applied on 8 Dec 2026.
+- **One change from the proposal:** evidence photos are not a column on `v2_violations`. They live in their own table, `v2_violation_photos` (up to 3 per violation, JPEG, PNG or WebP, 450 KB each). Reason: the violation list is read all the time and a photo column would make every read heavy. The table also makes a photo permanent: nobody can edit or delete one (only the whole violation being deleted removes them), and each shows who added it and when. Photos are left out of the audit trail; the fact that one was added is recorded.
+- **Note** (300 letters): written by anyone who can already edit violations (Class Mayor, VP, Marshals, General Marshal), on open findings.
+- **Who must clear it and by when:** only the Class Mayor, SAILS General Marshal and SAILS VP Internal can set it, only while the finding is open. The name comes from the officer's profile and cannot be typed in, and the date cannot be in the past. The database enforces this, not just the screen.
+- **Screens:** the scan flow and "+ Report" have an optional note and photo; every row in the Watch ledger has a **Follow-up** button; overdue findings are tagged in the ledger, listed first in the Inspection monitor's "Current violators" and counted in each report. If there is no signal when a Marshal submits, the note is saved with the report and the photo is skipped with a message (the photo can be added later from Follow-up).
+- **Known limit, needs your decision:** the SAILS President can read violations but, under the existing database rules, cannot change them, so the President's Follow-up screen is read-only and the President cannot set a responsible person. Giving the President that power would take one more small database function (v101: an assign function that changes only the responsible person and date, and nothing else on the violation). Not built, because it is a database change.
+- Checked: two rolled-back trials (who may assign, forged names, unknown officer, past date, closed finding, status changes keep the assignment, note over 300, 3-photo limit, wrong file type, edit and delete refused, anonymous refused, audit has no photo), then the screens on phone and desktop in light and dark with mock data.
+
+Still not built: **checklist per inspection** (the requirements that were checked, so a "passed" requirement is recorded and not only the failures). It is a bigger change: an inspection gets a list of requirements and each scan records pass or fail. Tell me if you want it.

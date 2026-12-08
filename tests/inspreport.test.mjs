@@ -77,3 +77,14 @@ test('Excel rows list findings only, newest first, in plain words', () => {
   assert.deepEqual(rows.map(r => [r.date, r.status, r.excused]), [['2026-12-02', 'Resolved', 'Yes'], ['2026-12-01', 'Open', '']]);
   assert.equal(statusWord('awaiting_approval'), 'Waiting for approval');
 });
+
+test('findings past their due date are counted and shown in the Excel rows', () => {
+  const a = I('a', '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z');
+  const items = [V('1', '2026-12-01T05:00:00Z', { due_on: '2026-12-10', assigned_name: 'Ana Cruz', note: 'Hair too long' }), V('2', '2026-12-01T06:00:00Z', { due_on: '2026-12-10', status: 'resolved' }), V('3', '2026-12-01T07:00:00Z', { due_on: '2026-12-30' })];
+  const r = buildReports([a], items, NOW);   // NOW is 20 Dec 2026
+  assert.equal(r.reports[0].sum.overdue, 1);   // resolved and future-dated ones do not count
+  assert.equal(summarize(items).overdue, 0);   // no date given: nothing to compare
+  const row = exportRows(items, x => x.slice(0, 10), x => 'due ' + x.slice(5)).find(x => x.name === 'Juan' && x.note);
+  assert.deepEqual([row.note, row.responsible, row.due], ['Hair too long', 'Ana Cruz', 'due 12-10']);
+  assert.deepEqual(exportRows([V('9', '2026-12-01T00:00:00Z')], x => x).map(x => [x.note, x.responsible, x.due]), [['', '', '']]);
+});

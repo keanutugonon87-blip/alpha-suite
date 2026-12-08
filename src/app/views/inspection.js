@@ -1,5 +1,6 @@
 import { sb, db, watch, esc, fmtDate, skeleton, toast } from '../core.js';
 import { buildReports, STAGES, exportRows, statusWord } from '../inspreport.js';
+import { overdueList, dueText, dueCounts } from '../followup.js';
 
 /* Inspection monitor for the SAILS President and the Class Mayor (also shown as a sub-tab of Watch).
    Notifications: every time the SAILS General Marshal opens or closes inspection.
@@ -42,11 +43,11 @@ export async function mountInspection(el, ctx) {
         const when = t => fmtDate(String(t).slice(0, 10) + 'T00:00:00+08:00'), sm = rp.sum;
         await exportXLSX({ filename: `Alpha-Inspection-Report-${String(rp.insp.opened_at).slice(0, 10)}.xlsx`, by, sheets: [
           { name: 'Summary', title: 'Inspection report: ' + rp.insp.note, subtitle: `Opened ${when(rp.insp.opened_at)} by ${rp.insp.opened_by_name || '?'}${rp.insp.closed_at ? `, closed ${when(rp.insp.closed_at)} by ${rp.insp.closed_by_name || '?'}` : ' (still open)'}`,
-            summary: [['Findings', sm.total], ['Students', sm.students], ['Resolved', sm.stages.resolved], ['Still open', sm.total - sm.stages.resolved]],
+            summary: [['Findings', sm.total], ['Students', sm.students], ['Resolved', sm.stages.resolved], ['Still open', sm.total - sm.stages.resolved], ['Past their due date', sm.overdue]],
             columns: [{ label: 'Requirement', key: 'title', width: 34 }, { label: 'Findings', key: 'n' }], rows: sm.byRequirement },
           { name: 'By classroom', title: 'Findings by classroom', columns: [{ label: 'Classroom', key: 'room', width: 24 }, { label: 'Students', key: 'students' }, { label: 'Findings', key: 'n' }], rows: sm.byRoom },
-          { name: 'Findings', title: 'Every finding', columns: [{ label: 'Recorded', key: 'date', width: 14 }, { label: 'Student', key: 'name', width: 30 }, { label: 'Classroom', key: 'room', width: 18 }, { label: 'Requirement', key: 'title', width: 28 }, { label: 'Corrective action', key: 'status', width: 22 }, { label: 'Excused', key: 'excused' }],
-            rows: exportRows(rp.items, when) }] });
+          { name: 'Findings', title: 'Every finding', columns: [{ label: 'Recorded', key: 'date', width: 14 }, { label: 'Student', key: 'name', width: 30 }, { label: 'Classroom', key: 'room', width: 18 }, { label: 'Requirement', key: 'title', width: 28 }, { label: 'Corrective action', key: 'status', width: 22 }, { label: 'Excused', key: 'excused' }, { label: 'Note', key: 'note', width: 34 }, { label: 'Must clear it', key: 'responsible', width: 22 }, { label: 'Clear by', key: 'due', width: 14 }],
+            rows: exportRows(rp.items, when, fmtDate) }] });
         db(sb.rpc('v2_log_export', { p_what: 'Inspection report', p_rows: sm.total })).catch(() => {});
       } else if (which === 'hist') {
         await exportXLSX({ filename: 'Alpha-Inspection-History.xlsx', by, sheets: [{ name: 'Violation history', title: 'Violation history', subtitle: 'Every approved violation, newest first',
@@ -70,7 +71,8 @@ export async function mountInspection(el, ctx) {
       db(sb.from('v2_members').select('id,full_name,student_no,unit_id,status')).catch(() => []),
       sb.from('v2_units').select('id,name').then(r => r.data || [], () => []),
       db(sb.from('v2_standards').select('id,title,fine,kind')).catch(() => []),
-      db(sb.from('v2_violations').select('id,member_id,standard_id,occurred_on,status,excuse_status,created_at').order('created_at')).catch(() => []),
+      db(sb.from('v2_violations').select('id,member_id,standard_id,occurred_on,status,excuse_status,created_at,note,assigned_name,due_on').order('created_at'))
+        .catch(() => db(sb.from('v2_violations').select('id,member_id,standard_id,occurred_on,status,excuse_status,created_at').order('created_at'))).catch(() => []),   // the first form needs v100
       sb.from('v2_entries').select('violation_id').not('violation_id', 'is', null).neq('status', 'voided').then(r => r.data || [], () => []),
     ]);
     const mem = Object.fromEntries(members.map(m => [m.id, m])), std = Object.fromEntries(standards.map(s => [s.id, s]));
@@ -82,7 +84,7 @@ export async function mountInspection(el, ctx) {
     counted.forEach(v => { const s = std[v.standard_id]; if (s && s.fine) return; seen[v.member_id] = (seen[v.member_id] || 0) + 1; num[v.id] = seen[v.member_id]; });
     const fineOf = v => { if (v.excuse_status === 'accepted') return 0; const s = std[v.standard_id]; if (s && s.fine) return Number(s.fine); return (num[v.id] || 0) >= 2 ? FINE : 0; };
     const rows = counted.map(v => { const m = mem[v.member_id]; return { ...v, name: m?.full_name || '?', no: m?.student_no || '', room: room(m), title: std[v.standard_id]?.title || 'Violation', fine: fineOf(v), paid: paid.has(v.id) }; });
-    const items = viol.filter(v => !(std[v.standard_id]?.kind) && !ATT.test(std[v.standard_id]?.title || '')).map(v => { const m = mem[v.member_id]; return { id: v.id, created_at: v.created_at, status: v.status, member_id: v.member_id, name: m?.full_name || '?', room: room(m), title: std[v.standard_id]?.title || 'Violation', excused: v.excuse_status === 'accepted' }; });
+    const items = viol.filter(v => !(std[v.standard_id]?.kind) && !ATT.test(std[v.standard_id]?.title || '')).map(v => { const m = mem[v.member_id]; return { id: v.id, created_at: v.created_at, status: v.status, member_id: v.member_id, name: m?.full_name || '?', room: room(m), title: std[v.standard_id]?.title || 'Violation', excused: v.excuse_status === 'accepted', note: v.note || '', assigned_name: v.assigned_name || '', due_on: v.due_on || null }; });
     D = { insp, rows, items, ev: inspEvents(insp) };
     paint();
   }
@@ -96,9 +98,14 @@ export async function mountInspection(el, ctx) {
     return `${open ? `<div class="card pad" style="margin-bottom:14px"><b>Inspection is open</b><br><small class="muted">${esc(open.note)} · opened by ${esc(open.opened_by_name || '')} · ${ago(open.opened_at)}</small></div>` : '<div class="card pad" style="margin-bottom:14px"><b>Inspection is closed</b><br><small class="muted">The SAILS General Marshal opens it.</small></div>'}
       <div class="card">${D.ev.map(e => `<div class="row"><div class="m"><b>Inspection ${e.kind}</b><small>${esc(e.note)} · ${esc(e.by || '')} · ${ago(e.at)}</small></div>${String(e.at) > seen ? '<span class="tag warn">new</span>' : ''}</div>`).join('') || '<p class="empty">No inspection has been opened yet.</p>'}</div>`;
   }
+  function overdueCard() {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), late = overdueList(D.items, today), c = dueCounts(D.items, today);
+    if (!late.length) return c.today + c.soon ? `<div class="card pad" style="margin-bottom:14px"><b>${c.today + c.soon} follow-up${c.today + c.soon === 1 ? '' : 's'} due in the next 3 days</b><small class="muted" style="display:block">Nothing is overdue.</small></div>` : '';
+    return `<h3 style="margin:0 2px 8px">Overdue follow-ups <span class="muted" style="font-weight:400">· ${late.length}</span></h3><div class="card" style="margin-bottom:14px">${late.slice(0, 30).map(v => `<div class="row"><div class="m"><b>${esc(v.name)}</b><small>${esc(v.title)} · ${esc(v.room)}${v.assigned_name ? ' · to clear: ' + esc(v.assigned_name) : ''}</small></div><span class="tag bad">${esc(dueText(v, today, fmtDate).split(' (')[0])}</span></div>`).join('')}</div>`;
+  }
   function now() {
     const open = D.rows.filter(v => OPEN.includes(v.status)), by = group(open, v => v.room);
-    return Object.keys(by).sort().map(r => {
+    return overdueCard() + Object.keys(by).sort().map(r => {
       const people = group(by[r], v => v.member_id);
       return `<h3 style="margin:14px 2px 8px">${esc(r)} <span class="muted" style="font-weight:400">· ${Object.keys(people).length} student${Object.keys(people).length === 1 ? '' : 's'}</span></h3><div class="card">${Object.values(people).map(l => `<div class="row"><div class="m"><b>${esc(l[0].name)}</b><small>${l.length} open · ${esc([...new Set(l.map(v => v.title))].join(', '))}</small></div><div style="text-align:right"><b>${owed(l) ? peso(owed(l)) : '–'}</b></div></div>`).join('')}</div>`;
     }).join('') || '<div class="card"><p class="caught">No student has an open violation.</p></div>';
@@ -123,12 +130,13 @@ export async function mountInspection(el, ctx) {
       return `<div class="ir-detail"><h4>${'Findings by requirement'}</h4>${sm.byRequirement.map(x => `<div class="ir-line"><span>${esc(x.title)}</span>${bar(x.n, max)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
         <h4>Findings by classroom</h4>${sm.byRoom.map(x => `<div class="ir-line"><span>${esc(x.room)} <small class="muted">· ${x.students} student${x.students === 1 ? '' : 's'}</small></span>${bar(x.n, sm.byRoom[0].n)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
         <h4>Corrective action</h4>${STAGES.map(([k, l, d]) => `<div class="ir-line"><span title="${esc(d)}">${l}</span>${bar(sm.stages[k], sm.total)}<b>${sm.stages[k]}</b></div>`).join('')}
+        ${sm.overdue ? `<p class="muted" style="margin:6px 0 0">${sm.overdue} finding${sm.overdue === 1 ? ' is' : 's are'} past the date set for clearing ${sm.overdue === 1 ? 'it' : 'them'}.</p>` : ''}
         ${sm.waitingApproval || sm.rejected ? `<p class="muted" style="margin:6px 0 0">Not counted as findings: ${sm.waitingApproval} waiting for approval, ${sm.rejected} rejected.</p>` : ''}
         ${sm.excused ? `<p class="muted" style="margin:6px 0 0">${sm.excused} accepted excuse${sm.excused === 1 ? '' : 's'}, with no fine.</p>` : ''}
         <div style="margin-top:10px"><button type="button" class="btn ghost sm" data-xr="${r.insp.id}">Excel</button></div></div>`; };
     const card = r => { const i = r.insp, sm = r.sum, isOpen = repOpen === i.id;
       return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m" style="cursor:pointer" data-ro="${i.id}"><b>${esc(i.note)}</b><small style="display:block">${ago(i.opened_at)} to ${r.open ? 'now' : ago(i.closed_at)} · ${esc(r.lasted)}</small><small class="muted" style="display:block">Opened by ${esc(i.opened_by_name || '?')}${i.closed_by_name ? ' · closed by ' + esc(i.closed_by_name) : ''}</small></div><span class="tag ${r.open ? 'warn' : ''}">${r.open ? 'Open now' : 'Closed'}</span></div>
-        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px">${num(sm.total, 'Findings')}${num(sm.students, 'Students')}${num(sm.stages.resolved, 'Resolved')}${num(sm.resolvedPct + '%', 'Cleared')}</div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px">${num(sm.total, 'Findings')}${num(sm.students, 'Students')}${num(sm.stages.resolved, 'Resolved')}${num(sm.resolvedPct + '%', 'Cleared')}${sm.overdue ? num(sm.overdue, 'Overdue') : ''}</div>
         ${r.versus ? `<small class="muted" style="display:block;margin-top:6px">${esc(r.versus)}</small>` : ''}
         ${isOpen ? detail(r) : '<small class="muted" style="display:block;margin-top:6px">Tap the title for the full report.</small>'}</div>`; };
     return `<p class="muted" style="margin:0 2px 8px">One report for each inspection the SAILS General Marshal opened and closed. A violation counts toward the inspection that was open when it was recorded. Every change to a violation stays in the audit trail.</p>
