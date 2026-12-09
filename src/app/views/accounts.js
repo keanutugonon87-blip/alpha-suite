@@ -1,5 +1,6 @@
 import { studentSearch, sb, db, watch, esc, toast, modal, ROLE_LABEL, ROLES, fmtDateTime, fmtDate, confirmDialog, initials } from '../core.js';
 import { pushState, enablePush, disablePush } from '../push.js';
+import { roleHistory, rolesOverview, eraseConfirmed } from '../acctlogic.js';
 
 const ROLE_INFO = {
   mayor: 'Full control. Approves entries, closes periods, manages accounts.',
@@ -33,7 +34,21 @@ export async function mountAccounts(el, ctx) {
   let tab = 'people', pstate = 'unsupported', af = { who: '', table: '', from: '', to: '', page: 0 };
   if (canAlert) pstate = await pushState();
 
+  /* Erasing a signed-in officer is permanent, so the name must be typed back. Rejecting a request that was never approved keeps the simple confirmation. */
+  const typedConfirm = p => new Promise(res => modal(`<h3>Delete this account?</h3><p class="muted">${esc(p.full_name)} (${esc(p.email)}) will be deleted completely. Their login is erased and they would have to sign up again. Entries they recorded stay in the ledger with their name.</p>
+    <label for="tn">Type <b>${esc(p.full_name)}</b> to confirm</label><input id="tn" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn danger" id="y" style="flex:1" disabled>Delete account</button><button class="btn ghost" id="n">Cancel</button></div>`, (m, close) => {
+    const y = m.querySelector('#y'), t = m.querySelector('#tn'); t.oninput = () => { y.disabled = !eraseConfirmed(t.value, p); };
+    y.onclick = () => { close(); res(true); }; m.querySelector('#n').onclick = () => { close(); res(false); }; }));
+  async function roleLog(p) {
+    const rows = await sb.from('v2_role_log').select('*').eq('user_id', p.user_id).order('at', { ascending: false }).limit(50).then(r => r.error ? null : r.data || [], () => null);
+    const h = rows ? roleHistory(rows, p.user_id, r => ROLE_LABEL[r] || r) : null;
+    modal(`<h3>Role history</h3><p class="muted" style="margin:0 0 8px">${esc(p.full_name)} · now ${esc(ROLE_LABEL[p.role] || p.role)}</p>
+      <div class="card">${h ? h.map(x => `<div class="row"><div class="m"><b>${esc(x.text)}</b><small>${fmtDateTime(x.at)}</small></div></div>`).join('') || '<p class="empty">No role change has been recorded for this account.</p>' : '<p class="empty">The role history could not be loaded.</p>'}</div>
+      <button class="btn ghost" id="x" style="width:100%;margin-top:12px">Close</button>`, (m, close) => { m.querySelector('#x').onclick = close; });
+  }
   async function remove(p, pending) {
+    if (!pending) { if (!await typedConfirm(p)) return; try { await db(sb.rpc('v2_delete_account', { p_user: p.user_id })); toast('Account deleted'); } catch (e) { toast(/function|schema cache/i.test(e.message) ? 'Delete is not switched on in the database yet.' : e.message, true); } return; }
     const ok = await confirmDialog(`${p.full_name} (${p.email}) will be deleted completely. Their login is erased and they would have to sign up again. Entries they recorded stay in the ledger with their name.`,
       { ok: pending ? 'Reject & delete' : 'Delete account', danger: true, title: pending ? 'Reject this request?' : 'Delete this account?' });
     if (!ok) return;
@@ -103,18 +118,22 @@ export async function mountAccounts(el, ctx) {
       return '';
     };
     el.innerHTML = `<div class="bar"><button class="btn ${tab === 'people' ? '' : 'ghost'}" data-k="people">Accounts${pend.length ? ` <span class="badge">${pend.length}</span>` : ''}</button>
-      ${canAudit ? `<button class="btn ${tab === 'audit' ? '' : 'ghost'}" data-k="audit">Audit log</button>` : ''}${canAlert ? `<button class="btn ${tab === 'backups' ? '' : 'ghost'}" data-k="backups">Backups</button>` : ''}</div>
+      ${canAudit ? `<button class="btn ${tab === 'audit' ? '' : 'ghost'}" data-k="audit">Audit log</button>` : ''}<button class="btn ${tab === 'roles' ? '' : 'ghost'}" data-k="roles">Roles</button>${canAlert ? `<button class="btn ${tab === 'backups' ? '' : 'ghost'}" data-k="backups">Backups</button>` : ''}</div>
       ${tab === 'people' ? `${bar()}
       ${ctx.mode === 'class' ? '<p class="muted" style="margin:8px 2px">New accounts are reviewed and approved by the SAILS President.</p>' : `<h3 class="sec">Waiting for approval ${pend.length ? `<span class="badge">${pend.length}</span>` : ''}</h3>
       <div class="card pendbox">${pend.map(p => `<div class="row stk"><div class="lead"><span class="ini">${esc(initials(p.full_name))}</span><div class="m"><b>${esc(p.full_name)}</b><small>${esc(p.email)}</small><small>Requested ${ago(p.created_at)}</small></div></div>
           ${isMayor ? `<div class="acts"><button class="btn gold sm" data-rv="${p.user_id}">Review</button><button class="btn ghost sm" data-rj="${p.user_id}">Reject</button></div>` : '<span class="tag warn">Pending</span>'}</div>`).join('') || '<p class="empty">No one is waiting. New sign-ups appear here.</p>'}</div>`}
       <h3 class="sec">Officers (${active.length})</h3>
       <div class="card">${active.map(p => `<div class="row stk"><div class="lead"><span class="ini">${esc(initials(p.full_name))}</span><div class="m"><b>${esc(p.full_name)}</b><small>${esc(p.email)}</small>
-          <small>Joined ${fmtDate(p.created_at)}${changed(p) ? ` · role changed ${fmtDate(p.updated_at)}` : ''}</small>
+          <small>Joined ${fmtDate(p.created_at)}${changed(p) ? ` · role changed ${fmtDate(p.updated_at)}` : ''} · <a href="#" data-rh="${p.user_id}">role history</a></small>
           ${canAlert ? `<small>${links.get(p.user_id) ? `Student: ${esc(links.get(p.user_id).member_name)} · ${links.get(p.user_id).has_pin ? 'PIN set' : 'no PIN yet'}` : 'Not linked to a student record'}${isMayor ? ` · <a href="#" data-ln="${p.user_id}">${links.get(p.user_id) ? 'change' : 'link'}</a>` : ''}</small>` : ''}</div></div>
         <div class="acts">${isMayor && p.user_id !== ctx.profile.user_id && ALLOWED.includes(p.role)
           ? `<select data-u="${p.user_id}" data-prev="${p.role}" aria-label="Role">${ALLOWED.map(r => `<option value="${r}"${p.role === r ? ' selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>${ctx.mode === 'pres' ? `<button class="btn danger sm" data-del="${p.user_id}">Remove</button>` : ''}`
           : `<span class="tag ok">${ROLE_LABEL[p.role]}${p.user_id === ctx.profile.user_id ? ' (you)' : ''}</span>`}</div></div>`).join('')}</div>`
+      : tab === 'roles' ? `<p class="muted" style="margin:0 2px 10px">Who holds each role, so access can be checked at a glance. A role is changed from the Accounts tab and every change is kept in the role history. New sign-ups have no access until they are approved.</p>
+        <div class="card">${rolesOverview(active, ROLES.filter(r => ALLOWED.includes(r) || active.some(p => p.role === r)), r => ROLE_LABEL[r] || r, ROLE_INFO).map(o => `<div class="row stk"><div class="m"><b>${esc(o.label)} <span class="tag ${o.count ? 'ok' : ''}">${o.count} ${o.count === 1 ? 'person' : 'people'}</span></b>
+          <small>${esc(o.info || 'No description written for this role yet.')}</small><small>${o.holders.length ? esc(o.holders.join(', ')) : 'Nobody holds this role.'}</small></div></div>`).join('')}</div>
+        ${pend.length ? `<p class="muted" style="margin:10px 2px 0">${pend.length} account${pend.length === 1 ? ' is' : 's are'} waiting for approval and ${pend.length === 1 ? 'has' : 'have'} no access yet.</p>` : ''}`
       : tab === 'backups' ? `${(() => {
           const stamp = n => { const m = n && n.match(/(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})/); return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+08:00`) : null; };
           const okLog = logs.find(l => l.ok), lastOk = okLog ? new Date(okLog.at) : stamp(files[0]?.name), days = lastOk ? (Date.now() - lastOk) / 864e5 : Infinity, failed = logs[0] && !logs[0].ok;
@@ -136,6 +155,7 @@ export async function mountAccounts(el, ctx) {
     const by = id => people.find(p => p.user_id === id);
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { tab = b.dataset.k; draw(); });
     el.querySelectorAll('[data-ln]').forEach(a => a.onclick = e => { e.preventDefault(); linkModal(by(a.dataset.ln), links.get(a.dataset.ln)); });
+    el.querySelectorAll('[data-rh]').forEach(a => a.onclick = e => { e.preventDefault(); roleLog(by(a.dataset.rh)); });
     el.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => review(by(b.dataset.rv)));
     el.querySelectorAll('[data-rj]').forEach(b => b.onclick = () => remove(by(b.dataset.rj), true));
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(by(b.dataset.del), false));

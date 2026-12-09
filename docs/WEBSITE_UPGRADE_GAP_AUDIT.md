@@ -152,3 +152,19 @@ Built now (`src/app/auditfilter.js`, 11 tests; `src/app/views/audit.js`):
 
 Not built, needs your decision because it needs a database function (same pattern as v99): the blueprint also asks for the *target record* and *outcome/context* of each entry (for example "violation: status pending to resolved", or which fields of a student record changed). The screen cannot show that today because it deliberately never reads the old and new row contents, which can hold personal data. A small read-only function (proposed name v101 or later) could return only safe context (status before and after, names of the fields that changed) to the President. Tell me if you want it.
 
+## Section 6.10 System & Account Management: review and safer sensitive actions DONE (no database change); suspend and last sign-in need your decision
+
+Already met before this step (checked): new sign-ups start as "Pending" with no access until the President approves them and picks a role; only the President approves accounts and the database blocks anyone else; a role change asks for confirmation; every change to accounts and settings lands in the audit trail; backups, health checks and the officer handover list exist; settings are changed only through a database function that checks who is asking.
+
+Built now (`src/app/acctlogic.js`, 4 tests; `src/app/views/accounts.js`, `src/app/views/system.js`):
+- **Roles tab** in Accounts: every role, what it can do, and who holds it (including roles nobody holds), so access can be reviewed at a glance and the officer list matches what you expect after a handover.
+- **Role history** on each officer ("role history" link): who approved the account, and every later role change with the date.
+- **Erasing an account now asks you to type the person's full name** before the Delete button works. Rejecting a request that was never approved keeps the simple confirmation.
+- **Recent setting changes** (System, Mayor only): the last 8 changes to settings, showing the setting's name, who changed it and when, never its value.
+- **Changing the second-approval amount now asks for confirmation**, and warns when turning it off.
+
+Needs your decision (database change, not built):
+- **Suspend and reactivate instead of erasing.** Today the only way to stop an account is to delete it, which erases the login for good. A safe suspend needs a status on each account, and the access checks used by every screen (`v2_role()`) would treat a suspended account as having no role, so the person keeps their history but cannot see or do anything. Reactivating restores the previous role. It touches the function every other rule depends on, so it needs a rolled-back trial like v100 and your approval before it is applied.
+- **Last sign-in time per officer.** The site cannot read it today; it needs a small read-only function for the President.
+- Both could go in one step. Tell me if you want them.
+
