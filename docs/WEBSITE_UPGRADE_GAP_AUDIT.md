@@ -168,3 +168,12 @@ Needs your decision (database change, not built):
 - **Last sign-in time per officer.** The site cannot read it today; it needs a small read-only function for the President.
 - Both could go in one step. Tell me if you want them.
 
+
+
+## Legacy qr-token function (found 11 Dec 2026, owner decision pending)
+Phase 0 of the overhaul (read-only) found that the live edge function `qr-token` (version 8) was not in the repository. Its source is now saved at `supabase/functions/qr-token/index.ts`, marked legacy.
+- It belongs to the first "Alpha Treasury" system. It reads and writes the first-generation tables `students`, `officer_roles`, `transactions` and `audit_log`, and calls `next_receipt_number` and `log_collection`.
+- The current app never calls it (searched `src`, `index.html`, the old `alpha-*.html` pages, docs and scripts).
+- Those tables still hold data (11 Dec 2026): students 30, transactions 20, officer_roles 1, audit_log 146, shared_data 11, dues_config 1.
+- It is deployed with gateway JWT verification off and CORS open to any origin. It checks the bearer token itself, and a caller must hold a row in `officer_roles` with role treasurer, admin or mayor to issue, re-issue or collect.
+- Owner decision: keep it, or retire it (export the legacy tables first, then disable the function and archive the old tables). Nothing has been changed.
