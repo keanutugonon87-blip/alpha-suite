@@ -170,10 +170,13 @@ Needs your decision (database change, not built):
 
 
 
-## Legacy qr-token function (found 11 Dec 2026, owner decision pending)
+## Legacy qr-token function (found and retired 11 Dec 2026)
 Phase 0 of the overhaul (read-only) found that the live edge function `qr-token` (version 8) was not in the repository. Its source is now saved at `supabase/functions/qr-token/index.ts`, marked legacy.
 - It belongs to the first "Alpha Treasury" system. It reads and writes the first-generation tables `students`, `officer_roles`, `transactions` and `audit_log`, and calls `next_receipt_number` and `log_collection`.
 - The current app never calls it (searched `src`, `index.html`, the old `alpha-*.html` pages, docs and scripts).
 - Those tables still hold data (11 Dec 2026): students 30, transactions 20, officer_roles 1, audit_log 146, shared_data 11, dues_config 1.
 - It is deployed with gateway JWT verification off and CORS open to any origin. It checks the bearer token itself, and a caller must hold a row in `officer_roles` with role treasurer, admin or mayor to issue, re-issue or collect.
-- Owner decision: keep it, or retire it (export the legacy tables first, then disable the function and archive the old tables). Nothing has been changed.
+- **Retired on 11 Dec 2026 at the owner's request.** The legacy tables were exported first (30 students, 20 transactions, 1 officer role, 146 audit rows, 1 dues setting, 11 shared-data rows) to a private file handed to the owner; it is not in the repository because it holds student records. The live function (version 9) is now a stub that answers 410. The original source is kept at `supabase/retired/qr-token/index.ts`.
+- To undo: deploy `supabase/retired/qr-token/index.ts` as the function `qr-token` with gateway JWT check off, as before.
+- Not done, still open: the legacy tables stay in place and untouched (students, transactions, officer_roles, audit_log, dues_*, one_time_dues*, shared_data). Moving them to an archive schema or dropping them is a separate decision.
+- Note: the current QR cards are not affected. They are built and checked by `v2_member_token` and `v2_resolve_token`.
