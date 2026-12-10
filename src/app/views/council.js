@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, toast, modal, skeleton, fmtDate, todayISO, ROLE_LABEL, confirmDialog } from '../core.js';
+import { statusTag } from '../ui.js';
 
 /* The SAILS council hub: plan a meeting with an agenda, take attendance, record the minutes, and turn each decision into a directive in one step. */
 const ST = { planned: ['Planned', 'warn'], held: ['Held, minutes not closed', 'bad'], closed: ['Closed', 'ok'] };
@@ -18,7 +19,7 @@ export async function mountCouncil(el, ctx) {
     if (setup) { el.innerHTML = '<div class="card"><p class="empty">Run the v50 SQL in Supabase to turn this on.</p></div>'; return; }
     if (open) return detail(ms.find(m => m.id === open));
     el.innerHTML = `<div class="bar"><span class="muted">Plan the meeting, take attendance, close the minutes. Each decision can become a directive.</span><span class="grow"></span>${mayRun ? '<button class="btn gold" id="nm">+ New meeting</button>' : ''}</div>
-      ${ms.length ? `<div class="card">${ms.map(m => { const p = att.filter(a => a.meeting_id === m.id), pr = p.filter(a => a.present).length; return `<button type="button" class="row" data-m="${m.id}" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#e3e8ee);cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div class="m"><b>${esc(m.title)}</b><small>${day(m.held_on)}${m.held_at ? ' · ' + esc(m.held_at) : ''}${m.venue ? ' · ' + esc(m.venue) : ''}${m.status !== 'planned' ? ' · ' + pr + '/' + p.length + ' present' : ''} · ${acts.filter(a => a.meeting_id === m.id).length} decision${acts.filter(a => a.meeting_id === m.id).length === 1 ? '' : 's'}</small></div><span class="tag ${ST[m.status][1]}">${ST[m.status][0]}</span></div></button>`; }).join('')}</div>` : '<p class="empty">No meetings yet.</p>'}`;
+      ${ms.length ? `<div class="card">${ms.map(m => { const p = att.filter(a => a.meeting_id === m.id), pr = p.filter(a => a.present).length; return `<button type="button" class="row" data-m="${m.id}" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#e3e8ee);cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div class="m"><b>${esc(m.title)}</b><small>${day(m.held_on)}${m.held_at ? ' · ' + esc(m.held_at) : ''}${m.venue ? ' · ' + esc(m.venue) : ''}${m.status !== 'planned' ? ' · ' + pr + '/' + p.length + ' present' : ''} · ${acts.filter(a => a.meeting_id === m.id).length} decision${acts.filter(a => a.meeting_id === m.id).length === 1 ? '' : 's'}</small></div>${statusTag(ST, m.status)}</div></button>`; }).join('')}</div>` : '<p class="empty">No meetings yet.</p>'}`;
     el.querySelector('#nm')?.addEventListener('click', () => form(null));
     el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { open = b.dataset.m; draw(); });
   }
@@ -36,7 +37,7 @@ export async function mountCouncil(el, ctx) {
   function detail(m) {
     if (!m) { open = null; return draw(); }
     const p = att.filter(a => a.meeting_id === m.id).sort((a, b) => (a.person_name || '').localeCompare(b.person_name || '')), as = acts.filter(a => a.meeting_id === m.id), closed = m.status === 'closed';
-    el.innerHTML = `<div class="bar"><button class="btn ghost sm" id="bk">‹ All meetings</button><span class="grow"></span><span class="tag ${ST[m.status][1]}">${ST[m.status][0]}</span></div>
+    el.innerHTML = `<div class="bar"><button class="btn ghost sm" id="bk">‹ All meetings</button><span class="grow"></span>${statusTag(ST, m.status)}</div>
       <div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 4px">${esc(m.title)}</h3><small class="muted">${day(m.held_on)}${m.held_at ? ' · ' + esc(m.held_at) : ''}${m.venue ? ' · ' + esc(m.venue) : ''}</small>
         ${m.agenda ? `<ol style="margin:10px 0 0;padding-left:20px">${m.agenda.split('\n').filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p class="muted" style="margin:8px 0 0">No agenda written.</p>'}
         ${mayRun && !closed ? '<div class="acts" style="margin-top:10px"><button class="btn ghost sm" id="ed">Edit</button>' + (m.status === 'planned' ? '<button class="btn ghost sm" id="rm">Remove</button>' : '') + '</div>' : ''}</div>

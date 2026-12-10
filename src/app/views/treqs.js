@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, toast, modal, skeleton, fmtDateTime, printHTML, letterhead } from '../core.js';
+import { tag, emptyState } from '../ui.js';
 
 /* Requests to the office of the SAILS Treasurer.
    A Class Treasurer asks for permission to scan student QR cards when collecting, or for the masterlist of the section.
@@ -30,7 +31,7 @@ export async function mountTreqs(el, ctx) {
       isTr && live(r) ? `<button class="btn ghost sm" data-revoke="${r.id}">Take back</button>` : '',
       r.kind === 'masterlist' && r.status === 'granted' && r.snapshot ? `<button class="btn gold sm" data-open="${r.id}">Open masterlist</button>` : ''].filter(Boolean).join('');
     return `<div class="card" style="margin-bottom:10px"><div class="row" style="display:block">
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${KIND[r.kind]}</b><small>${esc(units.get(r.unit_id) || '')}${r.requested_by_name ? ' · ' + esc(r.requested_by_name) : ''} · ${fmtDateTime(r.requested_at)}</small></div><span class="tag ${cls}">${lbl}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${KIND[r.kind]}</b><small>${esc(units.get(r.unit_id) || '')}${r.requested_by_name ? ' · ' + esc(r.requested_by_name) : ''} · ${fmtDateTime(r.requested_at)}</small></div>${tag(lbl, cls)}</div>
       ${r.reason ? `<p style="margin:6px 0 0">“${esc(r.reason)}”</p>` : ''}
       ${r.decided_at ? `<small class="muted" style="display:block;margin-top:4px">${esc(r.decided_by_name || '')} · ${fmtDateTime(r.decided_at)}${r.decision_note ? ' · ' + esc(r.decision_note) : ''}</small>` : ''}
       ${r.kind === 'scan' && r.status === 'granted' ? `<small class="muted" style="display:block;margin-top:4px">${live(r) ? 'Scanning is on until ' + when(r.expires_at) : 'The permission ended ' + when(r.expires_at)}</small>` : ''}
@@ -47,7 +48,7 @@ export async function mountTreqs(el, ctx) {
       ${isCT ? `<div class="card pad" style="margin-bottom:12px"><div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn gold" id="rq-scan"${scanOn || scanOpen ? ' disabled' : ''}>${scanOn ? 'QR scanning is on' : scanOpen ? 'Scan request waiting' : 'Request QR scanning'}</button><button class="btn" id="rq-ml"${mlOpen ? ' disabled' : ''}>${mlOpen ? 'Masterlist request waiting' : 'Request the masterlist'}</button></div></div>` : ''}
       ${waiting.length ? `<h3 style="margin:14px 2px 8px">${isTr ? 'Needs you' : 'Waiting'}</h3>${waiting.map(card).join('')}` : ''}
       <h3 style="margin:14px 2px 8px">${waiting.length ? 'Earlier' : 'Requests'}</h3>
-      ${rest.length ? rest.map(card).join('') : '<div class="empty"><b>No requests yet</b>They show here once a Class Treasurer sends one.</div>'}`;
+      ${rest.length ? rest.map(card).join('') : emptyState('No requests yet', 'They show here once a Class Treasurer sends one.')}`;
     wire();
   }
 

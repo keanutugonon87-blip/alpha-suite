@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, fmtDateTime, toast, modal } from '../core.js';
+import { statusTag, emptyState } from '../ui.js';
 
 /* Fund transparency requests.
    A student asks to see where the money went.
@@ -24,7 +25,7 @@ export async function mountFundReq(el, ctx) {
     const btn = me === 'treasurer' && r.status === 'open' ? `<button class="btn gold sm" data-a="ans" data-id="${r.id}">Write the answer</button>`
       : me === 'auditor' && r.status === 'review' ? `<button class="btn gold sm" data-a="ver" data-id="${r.id}">Verify</button>`
       : act ? `<button class="btn gold sm" data-a="wit" data-id="${r.id}">Sign as witness</button>` : '';
-    return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${esc(r.title)}</b><small>${esc(r.requester_name)} · ${fmtDateTime(r.created_at)}</small></div><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span></div>
+    return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${esc(r.title)}</b><small>${esc(r.requester_name)} · ${fmtDateTime(r.created_at)}</small></div>${statusTag(ST, r.status)}</div>
       ${r.note ? `<p class="muted" style="margin:6px 0 0">${esc(r.note)}</p>` : ''}
       ${r.audit_note && r.status === 'open' ? `<p style="margin:8px 0 0"><b>Auditor sent it back:</b> ${esc(r.audit_note)}</p>` : ''}
       ${r.answer_note ? `<p style="margin:8px 0 0;white-space:pre-wrap"><b>${r.status === 'review' ? 'Treasurer’s answer (not yet released)' : 'Answer'}:</b> ${esc(r.answer_note)}</p><small class="muted">${r.proposed_ok ? 'Grant' : 'Decline'} · ${esc(r.answered_by_name || '')}${r.audited_by_name && r.status !== 'open' ? ` · verified by ${esc(r.audited_by_name)}` : ''}</small>` : ''}
@@ -36,7 +37,7 @@ export async function mountFundReq(el, ctx) {
     const n = rows.filter(mine).length;
     el.innerHTML = `<p class="muted" style="margin:0 2px 8px">Students ask to see where the money went. The Treasurer answers, the Auditor verifies, and only then does the student see it. The Secretary and VP Internal sign as witnesses after.${isPres ? ' You can read everything here.' : ''}</p>
       <div style="display:flex;gap:6px;margin-bottom:10px">${!isPres ? `<button class="btn ${only === 'todo' ? 'gold' : 'ghost'} sm" data-f="todo">Needs me${n ? ` (${n})` : ''}</button>` : ''}<button class="btn ${only === 'all' || isPres ? 'gold' : 'ghost'} sm" data-f="all">All (${rows.length})</button></div>
-      ${(isPres ? rows : list).length ? (isPres ? rows : list).map(card).join('') : `<div class="card pad"><p class="empty">${only === 'todo' ? 'Nothing waiting for you.' : 'No requests yet.'}</p></div>`}`;
+      ${(isPres ? rows : list).length ? (isPres ? rows : list).map(card).join('') : `<div class="card pad">${only === 'todo' ? emptyState('Nothing waiting for you', 'Requests that need your decision show here.') : emptyState('No requests yet', 'Fund requests show here once they are sent.')}</div>`}`;
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { only = b.dataset.f; draw(); });
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, rows.find(r => r.id === b.dataset.id)));
   }

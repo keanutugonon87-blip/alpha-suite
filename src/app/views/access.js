@@ -1,5 +1,6 @@
 import { sb, db, watch, esc, fmtDateTime, toast, modal } from '../core.js';
 import { stages, owner, age, isOld } from '../accessflow.js';
+import { statusTag, emptyState } from '../ui.js';
 
 /* Student access: a student reads the rules, scans the QR card the officers gave them, and waits here.
    The SAILS VP Internal approves first, then the SAILS President. The President can also approve directly, decline, or revoke.
@@ -23,7 +24,7 @@ export async function mountAccess(el, ctx) {
     const can = isPres || me === 'vp_internal';
     const btns = !can || r.grandfathered ? '' : mine(r) ? `<button class="btn gold sm" data-a="ok" data-id="${r.member_id}">${isPres && r.status === 'pending' ? 'Approve directly' : 'Approve'}</button> <button class="btn ghost sm" data-a="no" data-id="${r.member_id}">Decline</button>`
       : isPres && r.status === 'approved' ? `<button class="btn ghost sm" data-a="no" data-id="${r.member_id}">Revoke access</button>` : '';
-    return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${esc(r.name)}</b><small>${esc(r.student_no)}${r.section ? ' · ' + esc(r.section) : ''}${r.grandfathered ? '' : ' · asked ' + fmtDateTime(r.requested_at)}</small></div><span class="tag ${ST[r.status][1]}">${r.grandfathered ? 'Active before approvals' : ST[r.status][0]}</span></div>
+    return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="m"><b>${esc(r.name)}</b><small>${esc(r.student_no)}${r.section ? ' · ' + esc(r.section) : ''}${r.grandfathered ? '' : ' · asked ' + fmtDateTime(r.requested_at)}</small></div>${statusTag(ST, r.status, r.grandfathered ? 'Active before approvals' : undefined)}</div>
       ${r.grandfathered ? '' : `${timeline(r)}${owner(r) ? `<p class="muted" style="margin:8px 0 0">Waiting ${esc(age(r.requested_at))}${isOld(r) ? ' · <b style="color:var(--warn)">over 3 days</b>' : ''} · next: <b>${esc(owner(r))}</b></p>` : ''}`}
       ${r.status === 'denied' ? `<p style="margin:8px 0 0"><b>Declined by ${esc(r.denied_by_name || '')}:</b> ${esc(r.deny_note || '')}</p>` : ''}
       ${btns ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">${btns}</div>` : ''}</div>`;
@@ -32,7 +33,7 @@ export async function mountAccess(el, ctx) {
     const todo = rows.filter(mine), n = todo.length, list = only === 'todo' ? todo : rows, can = isPres || me === 'vp_internal';
     el.innerHTML = `<p class="muted" style="margin:0 2px 8px">A student reads the rules, scans the QR card the officers gave them, and waits here. The VP Internal approves first, then the President. Only then can the student set a PIN and sign in.${can ? '' : ' You can read the queue.'}</p>
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">${can ? `<button class="btn ${only === 'todo' ? 'gold' : 'ghost'} sm" data-f="todo">Needs me${n ? ` (${n})` : ''}</button>` : ''}<button class="btn ${only === 'all' || !can ? 'gold' : 'ghost'} sm" data-f="all">All (${rows.length})</button>${can && n > 1 ? `<button class="btn ghost sm" id="ac-all">Approve all ${n}</button>` : ''}</div>
-      ${(can ? list : rows).length ? (can ? list : rows).map(card).join('') : `<div class="card pad"><p class="empty">${only === 'todo' && can ? 'Nothing waiting for you.' : 'No requests yet.'}</p></div>`}`;
+      ${(can ? list : rows).length ? (can ? list : rows).map(card).join('') : `<div class="card pad">${only === 'todo' && can ? emptyState('Nothing waiting for you', 'Requests that need your decision show here.') : emptyState('No requests yet', 'Student access requests show here once they are sent.')}</div>`}`;
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { only = b.dataset.f; draw(); });
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, rows.find(r => r.member_id === b.dataset.id)));
     el.querySelector('#ac-all')?.addEventListener('click', approveAll);
