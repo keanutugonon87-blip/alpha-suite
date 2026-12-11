@@ -200,13 +200,18 @@ export async function renderStaff(root, tabId) {
     return `<div class="grp${open ? '' : ' shut'}" data-g="${name}"><button class="gh" type="button" aria-expanded="${open}"><span>${name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="gb">${items.map(btn).join('')}</div></div>`; }).join('');
   root.innerHTML = `<div class="top"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><div class="t"><b>SAILS ’28</b><small>${esc(p.full_name)} · ${p.real ? ROLE_LABEL[p.real] : p.role === 'mayor' && mode === 'class' ? 'Class Mayor' : ROLE_LABEL[p.role]}</small></div>
     <span class="chip" id="sync"><i></i><span>Live</span></span><button class="btn ghost sm" id="bell" aria-label="Alerts" title="Alerts">🔔</button><button class="btn ghost sm" id="lg" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button class="btn ghost sm" id="out">${t('signout')}</button></div>
-    <div class="banner" id="bn" hidden></div><div class="banner alert-strip" id="alb" hidden></div>
+    <div class="banner" id="bn" hidden></div><div class="banner alert-strip" id="alb" hidden></div><div class="banner navnote" id="nvn" hidden></div>
     <div class="shell${navCollapsed ? ' nav-c' : ''}"><nav class="tabs" aria-label="Sections"><button class="navtoggle" id="nt" type="button" aria-expanded="${navCollapsed ? 'false' : 'true'}" aria-label="Collapse or expand the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Hide menu</span></button>${navHtml}${extra.length ? `<button class="more${inMore ? ' on' : ''}" id="more" aria-haspopup="dialog" aria-label="More sections"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${inMore ? tabLabel(cur) : t('more')}</span></button>` : ''}</nav><main id="view"></main></div>`;
   const off = onSync((s, d, q) => {
     const c = root.querySelector('#sync'), bn = root.querySelector('#bn'); if (!c) return; c.className = 'chip ' + s;
     c.querySelector('span').textContent = (q ? `${q} waiting · ` : '') + { live: 'Live', syncing: 'Syncing…', offline: 'Offline', error: 'Sync error' }[s]; c.title = d || '';
     bn.hidden = !q; bn.textContent = q ? `${q} entr${q > 1 ? 'ies are' : 'y is'} saved on this device and will be sent when you're back online.` : '';
   });
+  // One-time note after the menu was regrouped by area. Nothing was removed; it says where the old entries went.
+  { const NK2 = 'alpha-nav-areas-seen', n = root.querySelector('#nvn'), moved = tabs.some(t0 => AREAS.some(a => a[0] === t0.id && a[0] !== 'money'));
+    if (n && !slim && moved && rd(NK2) !== '1') {
+      n.innerHTML = 'The menu is now grouped by area. Nothing was removed: Class became Students and Members, Events, Discipline and Governance; Admin became Secretariat, Communications and Accounts and Settings; Money is now Finance. <button class="btn sm" type="button" id="nvok">Got it</button>';
+      n.hidden = false; n.querySelector('#nvok').onclick = () => { wr(NK2, '1'); n.hidden = true; }; } }
   root.querySelector('#bell').onclick = () => openAlerts();
   mountAlertBanner(root.querySelector('#alb')); const onAl = () => mountAlertBanner(root.querySelector('#alb')); document.addEventListener('sails-alerts', onAl);
   root.querySelector('#lg').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); location.reload(); };

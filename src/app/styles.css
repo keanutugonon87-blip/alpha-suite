@@ -41,6 +41,8 @@ small{color:var(--soft)}
 .chip.syncing i{background:var(--brass);animation:pulse 1s infinite}.chip.offline i,.chip.error i{background:var(--flag)}
 @keyframes pulse{50%{opacity:.35}}
 .banner{background:var(--warn-bg);color:var(--warn);padding:8px 14px;text-align:center;font-size:.9rem}
+.banner.navnote{background:var(--ok-bg);color:var(--ok)}
+.banner.navnote .btn{margin-left:8px}
 
 /* ---- shell ---- */
 .shell{display:block}
