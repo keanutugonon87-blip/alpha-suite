@@ -1,5 +1,6 @@
 import { t, getLang, setLang } from '../i18n.js';
 import { sb, esc, ROLE_LABEL, getProfile, onSync, queueSize, flushQueue, setSync, modal, watch } from '../core.js';
+import { AREAS, AREA_ICON, GROUPS, resolveOldHub } from '../navareas.js';
 import { openAlerts, mountAlertBanner, noteWaiting, resetWaiting } from '../alerts.js';
 /* Each screen is loaded only when it is opened, so students (who never sign in) do not download the officer screens. */
 
@@ -25,6 +26,7 @@ const ICON = {
   system: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
 };
 ICON.calendar = '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'; ICON.ai = '<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'; ICON.tools = ICON.system; ICON.records = ICON.docs; ICON.inspection = ICON.watch || ICON.home; ICON['pd-today'] = ICON.home; ICON['pd-approvals'] = ICON.office || ICON.home; ICON['pd-people'] = ICON.officers || ICON.home; ICON['pd-more'] = ICON.roles || ICON.home; ICON.report = ICON.docs || ICON.notices || ICON.home; ICON.classup = ICON.officers || ICON.home; ICON.receipts = '<path d="M4 13l2-8h12l2 8"/><path d="M4 13v6h16v-6h-5a3 3 0 0 1-6 0z"/>'; ICON.marshal = ICON.watch || ICON.home; ICON.procurement = ICON.receipts; ICON.batches = ICON.receipts || ICON.treasury; ICON.treqs = ICON.requests || ICON.receipts; ICON.statements = ICON.pack || ICON.docs || ICON.receipts; ICON.fundreq = ICON.requests || ICON.receipts; ICON.access = ICON.officers || ICON.accounts || ICON.home; ICON.reqlog = ICON.docs || ICON.receipts; ICON.tickets = '<path d="M4 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1h16v-1a2 2 0 0 1 0-4v0a2 2 0 0 0 0-4V7H4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>'; ICON.money = ICON.treasury; ICON.class = ICON.watch; ICON.admin = ICON.roles;   // icons for the grouped entries
+for (const [h, src] of Object.entries(AREA_ICON)) ICON[h] = ICON[src];   // each area borrows the icon of its main screen
 const TABS = [
   { id: 'home', label: 'Today', load: () => import('./home.js').then(m => m.mountHome), roles: ['mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio'] },
   { id: 'calendar', label: 'Calendar', load: () => import('./calendar.js').then(m => m.mountCalendar), roles: ['mayor', 'vice_mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'general_marshal', 'dept_marshal'] },
@@ -170,13 +172,14 @@ export async function renderStaff(root, tabId) {
     ? [['money', 'Money', ['treasury', 'balances', 'desk']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['tools', 'More tools', ['ai', 'procurement', 'treqs', 'batches', 'statements', 'mayorfunds', 'access', 'reqlog', 'helplog', 'archives']]]
     : slim === 'vpi'
     ? [['money', 'Money', ['batches', 'statements', 'requests', 'fundreq']], ['records', 'Records', ['ai', 'receipts', 'archives', 'access', 'reqlog', 'helplog', 'tickets']]]
-    : [['money', 'Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['admin', 'Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'tickets', 'roles', 'system']]];
+    : AREAS;   // every other role: the same screens, grouped by area (see navareas.js)
   for (const [hid, hlabel, ids] of HUBS) {
     const members = tabs.filter(t => ids.includes(t.id)); if (members.length < 2) continue;
     if (members.some(m => m.id === tabId)) { ctx.section = tabId; tabId = hid; }
     const at = tabs.indexOf(members[0]);
     tabs = tabs.filter(t => !members.includes(t)); tabs.splice(Math.min(at, tabs.length), 0, { id: hid, label: hlabel, roles: [], load: () => { members.forEach(t => t.load().catch(() => {})); return import('./hub.js').then(m => (e2, c2) => m.mountHub(e2, c2, hid, members.map(t => [t.id, tabLabel(t), t.load]), hlabel)); } });
   }
+  if (!slim) { const to = resolveOldHub(tabId, tabs.map(t => t.id)); if (to) tabId = to; }   // old #/staff/class and #/staff/admin links
   if (deputy) tabs.splice(1, 0, { id: 'office', label: 'President Desk', roles: [], load: () => import('./president.js').then(m => (e2, c2) => m.mountPresident(e2, { ...c2, mode: 'pres', profile: { ...c2.profile, role: 'mayor' } })) });
   { const ORDER = slim === 'cm' ? ['home', 'directives', 'report', 'class', 'money', 'office', 'tools'] : slim === 'vpi' ? ['home', 'classup', 'directives', 'procurement', 'vp', 'money', 'records'] : null;
     if (ORDER) { const at = id => { const i = ORDER.indexOf(id); return i < 0 ? 99 : i; }; tabs = tabs.map((t, i) => [t, i]).sort((a, b) => at(a[0].id) - at(b[0].id) || a[1] - b[1]).map(x => x[0]); } }
@@ -185,9 +188,9 @@ export async function renderStaff(root, tabId) {
   const cur = tabs.find(t => t.id === tabId) || tabs[0];
   // On a phone the bar holds 4 sections and a "More" button; on a wide screen the side menu lists them all.
   const PRIMARY = 4, extra = tabs.length > PRIMARY + 1 ? tabs.slice(PRIMARY) : [], inMore = extra.some(t => t.id === cur.id);
-  const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
+  const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id] || ICON.docs}</svg>`;
   // The side menu (wide screens) is grouped, each group folds away, and the whole menu can shrink to icons. Both choices are remembered.
-  const GROUPS = [['Overview', ['home', 'calendar', 'ai', 'pd-today', 'inspection', 'pd-approvals', 'pd-people', 'pd-more', 'marshal', 'directives', 'report', 'classup', 'vp', 'office', 'money', 'class', 'admin', 'tools', 'records', 'procurement', 'classup']], ['Money', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']], ['Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['Admin', ['docs', 'archives', 'duties', 'accounts', 'access', 'reqlog', 'helplog', 'tickets', 'roles', 'system']]];
+  // GROUPS (the side menu headings) lives in navareas.js
   const NK = 'alpha-nav-collapsed', GK = 'alpha-nav-groups', rd = k => { try { return localStorage.getItem(k); } catch { return null; } }, wr = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   let navCollapsed = rd(NK) === '1', shut = new Set((() => { try { return JSON.parse(rd(GK) || '[]'); } catch { return []; } })());
   const btn = t0 => `<button data-t="${t0.id}" title="${esc(tabLabel(t0))}" class="${t0.id === cur.id ? 'on' : ''}${extra.includes(t0) ? ' xtra' : ''}" ${t0.id === cur.id ? 'aria-current="page"' : ''}>${icon(t0.id)}<span>${tabLabel(t0)}</span>${t0.id === 'treasury' || t0.id === 'money' ? '<i class="badge" id="bdg" hidden></i>' : t0.id === 'home' ? '<i class="badge" id="bdh" hidden></i>' : ''}</button>`;
