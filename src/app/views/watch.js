@@ -16,8 +16,8 @@ const STATUS = { awaiting_approval:['awaiting approval','warn'], pending:['pendi
 
 export async function mountWatch(el, ctx) {
   const r = ctx.profile.role, name = ctx.profile.full_name;
-  const canReport = ctx.can('mayor','vice_mayor','secretary','marshall','sails','general_marshal','dept_marshal');
-  const canApprove = ctx.can('mayor','vice_mayor');
+  const canReport = ctx.can('mayor','vp_internal','vp_external','secretary','marshall','sails','general_marshal','dept_marshal');
+  const canApprove = ctx.can('mayor','vp_internal','vp_external');
   const canNote = ctx.can(...WRITE_ROLES) && ctx.profile.real !== 'sails_president', canAssignHere = canNote && canAssign(r, ctx.profile.real);   // the President can read violations but the database lets only the writing roles change them
   const TK = 'alpha-f-watch-tab', openSet = new Set();
   let tab = (() => { try { const t = localStorage.getItem(TK); return ['ledger', 'standing', 'standards', 'inspection'].includes(t) ? t : 'ledger'; } catch { return 'ledger'; } })(), q = '';
@@ -52,8 +52,8 @@ export async function mountWatch(el, ctx) {
     function actions(v) {
       const a = [];
       if (v.status === 'awaiting_approval' && canApprove) a.push(`<button class="btn gold sm" data-act="approve" data-id="${v.id}">Approve</button><button class="btn ghost sm" data-act="reject" data-id="${v.id}">Reject</button>`);
-      if (v.status === 'pending' && ctx.can('marshall','sails','mayor','vice_mayor','secretary','general_marshal','dept_marshal')) a.push(`<button class="btn ghost sm" data-act="reqres" data-id="${v.id}">Request resolve</button>`);
-      if (v.status === 'resolve_requested' && ctx.can('secretary','mayor','vice_mayor')) a.push(`<button class="btn ghost sm" data-act="forward" data-id="${v.id}">Forward to VP</button>`);
+      if (v.status === 'pending' && ctx.can('marshall','sails','mayor','vp_internal','vp_external','secretary','general_marshal','dept_marshal')) a.push(`<button class="btn ghost sm" data-act="reqres" data-id="${v.id}">Request resolve</button>`);
+      if (v.status === 'resolve_requested' && ctx.can('secretary','mayor','vp_internal','vp_external')) a.push(`<button class="btn ghost sm" data-act="forward" data-id="${v.id}">Forward to VP</button>`);
       if (v.status === 'resolve_forwarded' && canApprove) a.push(`<button class="btn gold sm" data-act="resolve" data-id="${v.id}">Resolve</button>`);
       const s = std(v.standard_id);
       if (isCounted(v) && s?.fine && !paid.has(v.id) && v.excuse_status !== 'accepted' && ctx.collects) a.push(`<button class="btn gold sm" data-act="collect" data-id="${v.id}">Collect ${peso0(s.fine)}</button>`);
@@ -123,8 +123,8 @@ export async function mountWatch(el, ctx) {
       body = `<div class="card">${members.filter(m => m.status === 'active').map(m => `<div class="row"><div class="m"><b>${esc(m.full_name)}</b><small>${esc(m.section || '')}${attLine(m.id)}</small></div>
         <span class="tag ${by[m.id] ? 'bad' : 'ok'}">${by[m.id] ? by[m.id] + ' outstanding' : 'clear'}</span></div>`).join('')}</div>`;
     } else {
-      body = `<div class="bar">${ctx.can('mayor','vice_mayor') ? '<button class="btn gold" id="addStd">+ Standard</button>' : ''}</div><div class="card">${standards.map(s => `<div class="row"><div class="m"><b>${esc(s.title)}${s.fine ? ` <span class="tag warn">Fine ${peso0(s.fine)}</span>` : ''}${s.kind ? ' <span class="tag">attendance</span>' : ''}</b><small>${esc(s.rule)}</small></div>
-        ${ctx.can('mayor','vice_mayor') ? `<div style="display:flex;gap:4px"><button class="btn ghost sm" data-es="${s.id}">Edit</button><button class="btn ghost sm" data-rs="${s.id}">Remove</button></div>` : ''}</div>`).join('')}</div>`;
+      body = `<div class="bar">${ctx.can('mayor','vp_internal','vp_external') ? '<button class="btn gold" id="addStd">+ Standard</button>' : ''}</div><div class="card">${standards.map(s => `<div class="row"><div class="m"><b>${esc(s.title)}${s.fine ? ` <span class="tag warn">Fine ${peso0(s.fine)}</span>` : ''}${s.kind ? ' <span class="tag">attendance</span>' : ''}</b><small>${esc(s.rule)}</small></div>
+        ${ctx.can('mayor','vp_internal','vp_external') ? `<div style="display:flex;gap:4px"><button class="btn ghost sm" data-es="${s.id}">Edit</button><button class="btn ghost sm" data-rs="${s.id}">Remove</button></div>` : ''}</div>`).join('')}</div>`;
     }
     const on = !!(insp && insp.status === 'open'), isGM = r === 'general_marshal';
     const banner = `<div class="card pad" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 200px"><b>${on ? 'Inspection is open' : 'Inspection is closed'}</b><br><small class="muted">${on ? esc(insp.note) + ' · opened by ' + esc(insp.opened_by_name || '') + ' · ' + fmtDate(insp.opened_at) : insp ? 'Last closed ' + fmtDate(insp.closed_at) + (insp.closed_by_name ? ' by ' + esc(insp.closed_by_name) : '') : 'The SAILS General Marshal opens it.'}${gated ? ' Scanning starts when it opens.' : ''}</small></div>${isGM ? (on ? '<button class="btn danger" id="icl">Close inspection</button>' : '<button class="btn gold" id="iop">Open inspection</button>') : ''}</div>`;

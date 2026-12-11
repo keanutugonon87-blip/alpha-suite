@@ -3,7 +3,7 @@
 export const NOTE_MAX = 300;
 export const PHOTO_MAX = 3;
 export const PHOTO_CHARS = 450000;          // the database refuses a longer picture text
-export const WRITE_ROLES = ['mayor', 'vice_mayor', 'marshall', 'sails', 'general_marshal', 'dept_marshal'];
+export const WRITE_ROLES = ['mayor', 'vp_internal', 'vp_external', 'marshall', 'sails', 'general_marshal', 'dept_marshal'];
 const ASSIGN_ROLES = ['mayor', 'general_marshal', 'vp_internal'];   // the SAILS President shows as 'mayor' on screen, with real = 'sails_president'
 export const CLOSED = ['resolved', 'rejected'];
 

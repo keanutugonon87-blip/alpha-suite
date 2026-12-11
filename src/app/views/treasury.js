@@ -48,7 +48,7 @@ export async function mountTreasury(el, ctx) {
     const coll = ok.filter(e => e.kind === 'collection').reduce((s, e) => s + +e.amount, 0), exp = ok.filter(e => e.kind === 'expense').reduce((s, e) => s + +e.amount, 0);
     const bal = +cur.opening_balance + coll - exp, pendingN = curE.filter(e => e.status === 'pending').length;
 
-    const canApprove = e => e.status === 'pending' && (needsSecond(e, limit) ? !ctx.collects && ctx.can('mayor', 'vice_mayor', 'secretary', 'treasurer') && e.recorded_by !== ctx.profile.user_id : isMayor);
+    const canApprove = e => e.status === 'pending' && (needsSecond(e, limit) ? !ctx.collects && ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer') && e.recorded_by !== ctx.profile.user_id : isMayor);
     const hasConf = entries.some(e => 'confirmed_at' in e); entries.forEach(e => { e.hasConfCol = hasConf; });
     const isUnconf = e => e.kind === 'collection' && e.status === 'approved' && (e.source || 'manual') === 'manual' && !e.confirmed_at;
     const unc = hasConf ? entries.filter(isUnconf) : [], uncSum = unc.reduce((s, e) => s + +e.amount, 0), oldest = unc.reduce((m, e) => !m || e.occurred_at < m ? e.occurred_at : m, null);
@@ -163,7 +163,7 @@ export async function mountTreasury(el, ctx) {
     const cur = ymManila(new Date());
     const months = [...new Set([...entries.filter(e => e.status === 'approved').map(e => ymManila(e.occurred_at)), ...Object.keys(by), cur])].sort().reverse().slice(0, 12);
     const label = k => new Date(k + '-15T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-    const canCount = ctx.can('mayor', 'vice_mayor', 'treasurer', 'auditor');
+    const canCount = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor');
     const rowFor = k => {
       const c = by[k], st = c ? c.status : 'open', bal = balanceAt(entries, periods, k);
       const tag = st === 'closed' ? '<span class="tag ok">closed 🔒</span>' : st === 'checked' ? '<span class="tag warn">counted</span>' : st === 'reopened' ? '<span class="tag bad">reopened</span>' : '<span class="tag">open</span>';

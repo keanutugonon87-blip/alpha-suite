@@ -30,7 +30,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 
 export async function mountAccounts(el, ctx) {
   const ALLOWED = ctx.mode === 'class' ? ['class_secretary', 'class_treasurer', 'marshall'] : ROLES.filter(r => r !== 'sails_president');   // a Class Mayor manages only his class officers
-  const isMayor = ctx.can('mayor'), canAlert = ctx.can('mayor', 'vice_mayor');
+  const isMayor = ctx.can('mayor'), canAlert = ctx.can('mayor', 'vp_internal', 'vp_external');
   let tab = 'people', pstate = 'unsupported', af = { who: '', table: '', from: '', to: '', page: 0 };
   if (canAlert) pstate = await pushState();
 
@@ -92,7 +92,7 @@ export async function mountAccounts(el, ctx) {
   async function draw() {
     const people = await db(sb.from('v2_profiles').select('*').order('created_at'));
     const links = new Map(); if (tab === 'people' && canAlert) (await sb.rpc('v2_officer_links').then(r => r.data || [], () => [])).forEach(l => links.set(l.user_id, l));
-    const canAudit = ctx.can('mayor', 'auditor', 'vice_mayor');
+    const canAudit = ctx.can('mayor', 'auditor', 'vp_internal', 'vp_external');
     let audit = [], hasNext = false;
     if (tab === 'audit' && canAudit) {
       let q = sb.from('v2_audit').select('id,at,actor_name,action,table_name,row_id,old_row,new_row').order('at', { ascending: false }).range(af.page * 40, af.page * 40 + 40);

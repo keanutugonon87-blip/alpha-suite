@@ -16,8 +16,8 @@ const readProfile = f => ({ term: f.get('term') || '', bio: f.get('bio') || '', 
 
 export async function mountOfficers(el, ctx) {
   el.innerHTML = '<div class="skel"></div><div class="skel"></div>';
-  const can = ctx.can('mayor', 'vice_mayor', 'secretary', 'pio');
-  const boss = ctx.can('mayor', 'vice_mayor');
+  const can = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'pio');
+  const boss = ctx.can('mayor', 'vp_internal', 'vp_external');
   async function draw() {
     const rows = await db(sb.from('v2_officers').select('*').order('sort_order'));
     let mine = null, pend = [];

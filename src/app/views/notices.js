@@ -1,7 +1,7 @@
 import { sb, db, watch, esc, toast, modal, confirmDialog, fmtDate } from '../core.js';
 
 export async function mountNotices(el, ctx) {
-  const can = ctx.can('mayor', 'vice_mayor', 'secretary', 'pio'), canNew = ctx.can('mayor');   // only the President posts a notice directly; the SAILS PIO sends announcements the President approved
+  const can = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'pio'), canNew = ctx.can('mayor');   // only the President posts a notice directly; the SAILS PIO sends announcements the President approved
   async function draw() {
     const [rows, set] = await Promise.all([db(sb.from('v2_announcements').select('*').order('created_at', { ascending: false })), db(sb.from('v2_settings').select('*'))]);
     const subs = await sb.from('v2_push_subs').select('endpoint', { count: 'exact', head: true }).then(r => r, () => null);

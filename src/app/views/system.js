@@ -33,7 +33,7 @@ const HANDOVER = [
 const SQL_FILES = ['v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v14'];   // v13 is optional, so it is never reported as missing
 /* System tab: is everything running, and the few settings the Mayor and Treasurer own. */
 export async function mountSystem(el, ctx) {
-  const isMayor = ctx.can('mayor'), canSee = ctx.can('mayor', 'vice_mayor'), canNote = ctx.can('mayor', 'treasurer');
+  const isMayor = ctx.can('mayor'), canSee = ctx.can('mayor', 'vp_internal', 'vp_external'), canNote = ctx.can('mayor', 'treasurer');
 
   let ticks = {}; try { ticks = JSON.parse(localStorage.getItem('alpha-handover') || '{}'); } catch { /* ignore */ }
   async function draw() {
@@ -41,7 +41,7 @@ export async function mountSystem(el, ctx) {
     if (canSee) { try { h = await db(sb.rpc('v2_health')); } catch (e) { if (NEED_SQL(e)) miss = true; else throw e; } }
     const setup = canSee ? await checkSetup().catch(() => null) : null;
     let su = null, sec = null;
-    if (ctx.can('mayor', 'vice_mayor', 'secretary', 'treasurer')) su = await sb.rpc('v2_signup_status').then(r => r.data || null, () => null);
+    if (ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer')) su = await sb.rpc('v2_signup_status').then(r => r.data || null, () => null);
     if (canSee) sec = await sb.rpc('v2_security_overview').then(r => r.data || null, () => null);
     const nopin = (su || []).filter(m => !m.has_pin), havePin = (su || []).length - nopin.length;
     const pct = su && su.length ? Math.round(havePin / su.length * 100) : 0;

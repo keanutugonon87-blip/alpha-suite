@@ -3,7 +3,7 @@ import { exportXLSX } from '../xlsx.js';
 import { showMemberCards, makeQRCodes } from '../qr.js';
 
 export async function mountStudents(el, ctx) {
-  const canEdit = ctx.can('mayor', 'vice_mayor', 'secretary'), canQR = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'secretary'].includes(ctx.profile.role), canMake = canQR;   // only the SAILS President, VP Internal, VP External, Secretary and Treasurer (enforced in the database too, v76)
+  const canEdit = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary'), canQR = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'secretary'].includes(ctx.profile.role), canMake = canQR;   // only the SAILS President, VP Internal, VP External, Secretary and Treasurer (enforced in the database too, v76)
   const canCollect = !!ctx.collects;
   let q = '', rows = [], pins = new Map(), owes = new Map();
   el.innerHTML = skeleton(6);

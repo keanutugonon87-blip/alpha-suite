@@ -55,14 +55,14 @@ export async function mountHome(el, ctx) {
     const prevMonth = ymManila(new Date(Date.now() - 31 * 864e5));
     const desk = await deskItems(ctx).catch(() => []);
     const [pending, vioWait, dueSoon, requests, closes, apprMonth, signup, sec, tre, vioOpen, duties, vpUp] = await Promise.all([
-      can('mayor', 'vice_mayor', 'auditor', 'treasurer') ? count(sb.from('v2_entries').select('id', { count: 'exact', head: true }).eq('status', 'pending')) : null,
-      can('mayor', 'vice_mayor', 'secretary') ? count(sb.from('v2_violations').select('id', { count: 'exact', head: true }).in('status', ['awaiting_approval', 'resolve_requested', 'resolve_forwarded'])) : null,
-      can('mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary') ? quiet(sb.from('v2_charges').select('id,title,due_on').eq('closed', false).not('due_on', 'is', null).lte('due_on', week)).then(r => r ? r.data || [] : null) : null,
+      can('mayor', 'vp_internal', 'vp_external', 'auditor', 'treasurer') ? count(sb.from('v2_entries').select('id', { count: 'exact', head: true }).eq('status', 'pending')) : null,
+      can('mayor', 'vp_internal', 'vp_external', 'secretary') ? count(sb.from('v2_violations').select('id', { count: 'exact', head: true }).in('status', ['awaiting_approval', 'resolve_requested', 'resolve_forwarded'])) : null,
+      can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary') ? quiet(sb.from('v2_charges').select('id,title,due_on').eq('closed', false).not('due_on', 'is', null).lte('due_on', week)).then(r => r ? r.data || [] : null) : null,
       can('mayor') ? count(sb.from('v2_profiles').select('user_id', { count: 'exact', head: true }).eq('role', 'pending')) : null,
       can('mayor', 'treasurer') ? quiet(sb.from('v2_month_close').select('month,status')).then(r => r ? r.data || [] : null) : null,
       can('mayor', 'treasurer') ? quiet(sb.from('v2_entries').select('id', { count: 'exact', head: true }).eq('status', 'approved').gte('occurred_at', prevMonth + '-01T00:00:00+08:00').lt('occurred_at', prevMonth + '-31T23:59:59+08:00')).then(r => r ? r.count || 0 : null) : null,
-      can('mayor', 'vice_mayor', 'secretary', 'treasurer') ? quiet(sb.rpc('v2_signup_status')).then(r => r ? r.data || null : null) : null,
-      can('mayor', 'vice_mayor') ? quiet(sb.rpc('v2_security_overview')).then(r => r ? r.data || null : null) : null,
+      can('mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer') ? quiet(sb.rpc('v2_signup_status')).then(r => r ? r.data || null : null) : null,
+      can('mayor', 'vp_internal', 'vp_external') ? quiet(sb.rpc('v2_security_overview')).then(r => r ? r.data || null : null) : null,
       quiet(sb.rpc('v2_public_treasury')).then(r => r ? r.data || null : null),
       quiet(sb.rpc('v2_public_standing')).then(r => r ? r.data || null : null),
       quiet(sb.rpc('v2_my_duties')).then(r => r ? r.data || [] : null),

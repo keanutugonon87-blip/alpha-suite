@@ -16,37 +16,37 @@ const SIDE = {
 
 /* one entry per list: table, who may write, form fields, what the Mayor approves into, and the next steps a VP may take */
 const CFG = {
-  meet: { t: 'v2_vp_meetings', name: 'meeting or program', who: ['mayor', 'vp_internal', 'vice_mayor'], approval: 'approved', order: ['held_on', false],
+  meet: { t: 'v2_vp_meetings', name: 'meeting or program', who: ['mayor', 'vp_internal'], approval: 'approved', order: ['held_on', false],
     fields: [{ k: 'kind', l: 'Type', type: 'select', o: [['meeting', 'Meeting'], ['program', 'Program or activity']] }, { k: 'title', l: 'Title', req: 1 }, { k: 'held_on', l: 'Date', type: 'date', req: 1 }, { k: 'held_at', l: 'Time (optional)', ph: '3:00 PM' }, { k: 'venue', l: 'Venue' },
       { k: 'agenda', l: 'Agenda or plan', type: 'area' }, { k: 'assigned', l: 'Who is assigned', ph: 'Section reps, committee heads…' }, { k: 'outcome', l: 'What happened (after it is held)', type: 'area' }],
     next: r => r.status === 'approved' ? [['Mark held', 'done'], ['Cancel', 'cancelled']] : ['proposed', 'returned'].includes(r.status) ? [['Cancel', 'cancelled']] : [],
     row: r => [r.title, `${r.kind === 'program' ? 'Program' : 'Meeting'} · ${fmtDate(r.held_on)}${r.held_at ? ' ' + esc(r.held_at) : ''}${r.venue ? ' · ' + esc(r.venue) : ''}`, r.status] },
-  com: { t: 'v2_vp_tasks', name: 'task', who: ['mayor', 'vp_internal', 'vp_external', 'vice_mayor'], order: ['created_at', false],
+  com: { t: 'v2_vp_tasks', name: 'task', who: ['mayor', 'vp_internal', 'vp_external'], order: ['created_at', false],
     fields: [{ k: 'title', l: 'Task', req: 1 }, { k: 'scope', l: 'Section or year level', ph: 'All 1st years, 2-Bravo…' }, { k: 'assignee', l: 'Assigned to' }, { k: 'due_on', l: 'Due date', type: 'date' }, { k: 'note', l: 'Note', type: 'area' }],
     next: r => r.status === 'todo' ? [['Start', 'doing'], ['Done', 'done']] : r.status === 'doing' ? [['Done', 'done'], ['Back to to-do', 'todo']] : [['Reopen', 'todo']],
     row: r => [r.title, [r.scope, r.assignee, r.due_on ? 'due ' + fmtDate(r.due_on) : ''].filter(Boolean).map(esc).join(' · ') || 'No details', r.status] },
-  res: { t: 'v2_vp_resolutions', name: 'resolution', who: ['mayor', 'vp_internal', 'vice_mayor'], order: ['created_at', false],
+  res: { t: 'v2_vp_resolutions', name: 'resolution', who: ['mayor', 'vp_internal'], order: ['created_at', false],
     fields: [{ k: 'title', l: 'Resolution', req: 1 }, { k: 'details', l: 'What it requires', type: 'area' }, { k: 'status', l: 'Status', type: 'select', o: [['pending', 'Not started'], ['ongoing', 'Ongoing'], ['done', 'Implemented']] }, { k: 'progress', l: 'Progress report', type: 'area', ph: 'What has been done so far' }],
     before: (p, old) => { if ((p.progress || null) !== (old?.progress || null)) p.reported_on = todayISO(); return p; },
     row: r => [r.title, r.progress ? `Report ${fmtDate(r.reported_on)}: ${esc(r.progress).slice(0, 70)}` : 'No progress report yet', r.status] },
   del: { t: 'v2_vp_delegations', name: 'task from the Mayor', who: ['mayor'], order: ['created_at', false],
     fields: [{ k: 'to_role', l: 'Given to', type: 'select', o: [['both', 'Both Vice Presidents'], ['vp_internal', 'SAILS VP Internal'], ['vp_external', 'SAILS VP External']] }, { k: 'title', l: 'Task', req: 1 }, { k: 'details', l: 'Details', type: 'area' }, { k: 'from_date', l: 'From', type: 'date' }, { k: 'to_date', l: 'Until', type: 'date' }],
     row: r => [r.title, `${{ both: 'Both VPs', vp_internal: 'SAILS VP Internal', vp_external: 'SAILS VP External' }[r.to_role]}${r.to_date ? ' · until ' + fmtDate(r.to_date) : ''}${r.status === 'done' ? ' · done by ' + esc(r.done_by_name || '') : ''}`, r.status === 'done' ? 'done' : 'open'] },
-  par: { t: 'v2_vp_partners', name: 'partner', who: ['mayor', 'vp_external', 'vice_mayor'], approval: 'active', order: ['name', true],
+  par: { t: 'v2_vp_partners', name: 'partner', who: ['mayor', 'vp_external'], approval: 'active', order: ['name', true],
     fields: [{ k: 'name', l: 'Name', req: 1 }, { k: 'kind', l: 'Kind', type: 'select', o: [['organization', 'Student organization'], ['institution', 'Institution or school'], ['alumni', 'Alumni'], ['community', 'Community group']] }, { k: 'contact_name', l: 'Contact person' }, { k: 'contact', l: 'Phone, email or page' },
       { k: 'notes', l: 'Notes', type: 'area' }, { k: 'adviser_status', l: 'Adviser review', type: 'select', o: [['pending', ADV.pending], ['endorsed', ADV.endorsed], ['not_endorsed', ADV.not_endorsed]] }, { k: 'adviser_note', l: 'Adviser note' }],
     next: r => r.status === 'active' ? [['Mark inactive', 'inactive']] : r.status === 'inactive' ? [['Mark active', 'active']] : [],
     row: r => [r.name, `${{ organization: 'Student organization', institution: 'Institution', alumni: 'Alumni', community: 'Community group' }[r.kind]}${r.contact_name ? ' · ' + esc(r.contact_name) : ''}`, r.status] },
-  act: { t: 'v2_vp_activities', name: 'joint activity', who: ['mayor', 'vp_external', 'vice_mayor'], approval: 'approved', order: ['created_at', false],
+  act: { t: 'v2_vp_activities', name: 'joint activity', who: ['mayor', 'vp_external'], approval: 'approved', order: ['created_at', false],
     fields: [{ k: 'title', l: 'Activity or collaboration', req: 1 }, { k: 'partner_id', l: 'Partner', type: 'partner' }, { k: 'details', l: 'What it is and what SAILS contributes', type: 'area' }, { k: 'planned_on', l: 'Planned date', type: 'date' },
       { k: 'papers', l: 'Letters, MOA and other papers (and where they are kept)' }, { k: 'adviser_status', l: 'Adviser review', type: 'select', o: [['pending', ADV.pending], ['endorsed', ADV.endorsed], ['not_endorsed', ADV.not_endorsed]] }, { k: 'adviser_note', l: 'Adviser note' },
       { k: 'authority_ok', l: 'The wording of every outside letter and message states SAILS authority correctly', type: 'check' }],
     next: r => r.status === 'approved' ? [['Start', 'ongoing'], ['Mark done', 'done']] : r.status === 'ongoing' ? [['Mark done', 'done']] : [],
     row: (r, d) => [r.title, `${esc(d.par.find(p => p.id === r.partner_id)?.name || 'No partner')}${r.planned_on ? ' · ' + fmtDate(r.planned_on) : ''}`, r.status] },
-  rep: { t: 'v2_vp_reps', name: 'representation', who: ['mayor', 'vp_external', 'vice_mayor'], order: ['held_on', false],
+  rep: { t: 'v2_vp_reps', name: 'representation', who: ['mayor', 'vp_external'], order: ['held_on', false],
     fields: [{ k: 'held_on', l: 'Date', type: 'date', req: 1 }, { k: 'title', l: 'Meeting, forum or event', req: 1 }, { k: 'organizer', l: 'Organized by' }, { k: 'delegated_by', l: 'Delegated by', ph: 'The President' }, { k: 'notes', l: 'What was discussed or agreed', type: 'area' }],
     row: r => [r.title, `${fmtDate(r.held_on)}${r.organizer ? ' · ' + esc(r.organizer) : ''}`, null] },
-  cou: { t: 'v2_vp_council', name: 'council item', who: ['mayor', 'vp_external', 'vice_mayor'], order: ['created_at', false],
+  cou: { t: 'v2_vp_council', name: 'council item', who: ['mayor', 'vp_external'], order: ['created_at', false],
     fields: [{ k: 'kind', l: 'Type', type: 'select', o: [['agenda', 'Agenda item'], ['resolution', 'Resolution']] }, { k: 'title', l: 'Title', req: 1 }, { k: 'body', l: 'Details', type: 'area' }, { k: 'meet_on', l: 'Meeting date', type: 'date' }, { k: 'status', l: 'Status', type: 'select', o: [['open', 'Open'], ['adopted', 'Adopted'], ['dropped', 'Dropped']] }],
     row: r => [r.title, `${r.kind === 'resolution' ? 'Resolution' : 'Agenda'}${r.meet_on ? ' · ' + fmtDate(r.meet_on) : ''}`, r.status] },
 };
@@ -72,13 +72,13 @@ export async function mountVp(el, ctx) {
 
   /* The Mayor oversees the VP Desk: decisions (approve, return) and the tasks handed to the VPs, plus the Council he co-heads. The VPs do the rest. */
   function writes(k) { return CFG[k].who.includes(role) && (!isMayor || ['del', 'cou'].includes(k)); }
-  const mine = r => role === 'vice_mayor' || isMayor || r.to_role === 'both' || r.to_role === role;
+  const mine = r => isMayor || r.to_role === 'both' || r.to_role === role;
   function needs() {
     const today = todayISO(), n = [], add = (t, s, p) => n.push({ t, s, p });
     const soon = x => x && (new Date(x) - new Date(today)) / dayMs;
     const dels = d.del.filter(x => x.status === 'open' && mine(x));
     if (dels.length) add(`${dels.length} task${dels.length === 1 ? '' : 's'} from the Mayor ${isMayor ? 'not done yet' : 'for you'}`, sides.includes('int') ? 'int' : 'ext', 'del');
-    const waiting = recs.filter(x => x.flow === 'reviewed').length; if (waiting && (isMayor || role === 'vp_internal' || role === 'vice_mayor')) add(`${waiting} record(s) from the SAILS Secretary waiting for your approval`, 'int', 'docs');
+    const waiting = recs.filter(x => x.flow === 'reviewed').length; if (waiting && (isMayor || role === 'vp_internal')) add(`${waiting} record(s) from the SAILS Secretary waiting for your approval`, 'int', 'docs');
     if (isMayor) {
       const w = (k, label, s, p) => { const c = d[k].filter(x => x.status === 'proposed').length; if (c) add(`${c} ${label} waiting for your decision`, s, p); };
       w('meet', 'meeting or program(s)', 'int', 'meet'); w('par', 'partner(s)', 'ext', 'par'); w('act', 'joint activit' + (d.act.filter(x => x.status === 'proposed').length === 1 ? 'y' : 'ies'), 'ext', 'act');
@@ -121,12 +121,12 @@ export async function mountVp(el, ctx) {
 
   const FL = { reviewed: ['waiting for approval', 'warn'], returned: ['returned', 'bad'], approved: ['approved', 'ok'], classified: ['classified', 'ok'], published: ['posted', 'ok'], draft: ['draft', 'warn'] };
   function docsList() {
-    const can = isMayor || role === 'vp_internal' || role === 'vice_mayor', rows = recs.filter(x => x.flow && x.flow !== 'draft').sort((a, b) => (b.flow === 'reviewed') - (a.flow === 'reviewed'));
+    const can = isMayor || role === 'vp_internal', rows = recs.filter(x => x.flow && x.flow !== 'draft').sort((a, b) => (b.flow === 'reviewed') - (a.flow === 'reviewed'));
     return `<p class="muted" style="margin:0 2px 8px">Minutes, resolutions and letters the SAILS Secretary sent for approval. ${can ? 'Approve them, or return them with a note.' : ''} After approval the SAILS Auditor classifies them and the SAILS PIO posts the non-confidential ones to the members.</p>
       <div class="card">${rows.map(r => `<div class="row" data-di="${r.id}" style="cursor:pointer"><div class="m"><b>${esc(r.title)}</b><small>${[r.ref_no, fmtDate(r.on_date), r.classification === 'confidential' ? 'confidential 🔒' : r.classification ? 'non-confidential' : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="tag ${FL[r.flow][1]}">${FL[r.flow][0]}</span></div>`).join('') || '<p class="empty">Nothing sent for approval yet.</p>'}</div>`;
   }
   function docView(r) {
-    if (!r) return; const can = (isMayor || role === 'vp_internal' || role === 'vice_mayor') && r.flow === 'reviewed';
+    if (!r) return; const can = (isMayor || role === 'vp_internal') && r.flow === 'reviewed';
     modal(`<h3>${esc(r.title)}</h3><p style="margin:0 0 8px"><span class="tag ${FL[r.flow][1]}">${FL[r.flow][0]}</span> <small class="muted">${esc([r.ref_no, fmtDate(r.on_date)].filter(Boolean).join(' · '))}</small></p>
       ${r.party ? `<div style="margin:6px 0"><small class="muted">Party</small><div>${esc(r.party)}</div></div>` : ''}${r.body ? `<div style="margin:6px 0;white-space:pre-wrap">${esc(r.body)}</div>` : ''}${r.link ? `<div style="margin:6px 0"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.link)}</a></div>` : ''}
       ${r.flow_note ? `<div class="card pad" style="margin:8px 0"><small class="muted">Note</small><div>${esc(r.flow_note)}</div></div>` : ''}<small class="muted">Sent by ${esc(r.reviewed_by_name || '—')}${r.approved_by_name ? ' · approved by ' + esc(r.approved_by_name) : ''}</small>

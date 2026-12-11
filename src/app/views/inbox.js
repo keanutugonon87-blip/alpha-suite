@@ -13,11 +13,11 @@ export async function deskItems(ctx) {
   const [fbr, liq, recs, meet, par, act, deleg, evs, finds, rreq, evo, dirs, tix] = await Promise.all([
     want(can('mayor', 'treasurer', 'secretary'), sb.from('v2_budget_requests').select('id,status')),
     want(can('mayor', 'treasurer', 'secretary', 'auditor'), sb.from('v2_liquidations').select('id,status')),
-    want(can('mayor', 'vice_mayor', 'secretary', 'auditor', 'pio'), sb.from('v2_office_records').select('id,kind,flow,classification,status,on_date,flags').limit(500)),
-    want(can('mayor', 'vice_mayor'), sb.from('v2_vp_meetings').select('id,status')),
-    want(can('mayor', 'vice_mayor'), sb.from('v2_vp_partners').select('id,status')),
-    want(can('mayor', 'vice_mayor'), sb.from('v2_vp_activities').select('id,status')),
-    want(can('mayor', 'vice_mayor'), sb.from('v2_vp_delegations').select('id,status,to_role')),
+    want(can('mayor', 'vp_internal', 'vp_external', 'secretary', 'auditor', 'pio'), sb.from('v2_office_records').select('id,kind,flow,classification,status,on_date,flags').limit(500)),
+    want(can('mayor', 'vp_internal', 'vp_external'), sb.from('v2_vp_meetings').select('id,status')),
+    want(can('mayor', 'vp_internal', 'vp_external'), sb.from('v2_vp_partners').select('id,status')),
+    want(can('mayor', 'vp_internal', 'vp_external'), sb.from('v2_vp_activities').select('id,status')),
+    want(can('mayor', 'vp_internal', 'vp_external'), sb.from('v2_vp_delegations').select('id,status,to_role')),
     want(can('secretary', 'pio'), sb.from('v2_events').select('id,status,report_sent_at,notified_at')),
     want(can('auditor'), sb.from('v2_office_records').select('id,status').eq('kind', 'finding')),
     want(can('secretary'), sb.from('v2_record_requests').select('id,status')),   // empty until v33 is run
@@ -41,13 +41,13 @@ export async function deskItems(ctx) {
     const c = n(fbr, r => r.status === 'submitted'); if (c) add('📝', `${c} budget request${s(c)} ${w(c)} for your approval`, 'Budget', 'requests');
     const l = n(liq, r => r.status === 'submitted'); if (l) add('📑', `${l} liquidation report${s(l)} ${w(l)} for your approval`, 'Budget', 'requests');
   }
-  if (mayor || isVp || role === 'vice_mayor') {
+  if (mayor || isVp) {
     const d = n(recs, r => r.flow === 'reviewed'); if (d && (mayor || role !== 'vp_external')) add('🗂️', `${d} record${s(d)} from the SAILS Secretary ${w(d)} for approval`, mayor ? 'President Desk › VP approvals' : 'VP Desk › Records', 'vp');
   }
   if (mayor) {
     const p = n(meet, r => r.status === 'proposed') + n(par, r => r.status === 'proposed') + n(act, r => r.status === 'proposed'); if (p) add('🧭', `${p} VP proposal${s(p)} ${w(p)} for your decision`, 'President Desk › VP approvals', 'vp');
-  } else if (isVp || role === 'vice_mayor') {
-    const o = n(deleg, r => r.status === 'open' && (role === 'vice_mayor' || r.to_role === 'both' || r.to_role === role)); if (o) add('📌', `${o} task${s(o)} from the Mayor for you`, 'VP Desk › From Mayor', 'vp');
+  } else if (isVp) {
+    const o = n(deleg, r => r.status === 'open' && (r.to_role === 'both' || r.to_role === role)); if (o) add('📌', `${o} task${s(o)} from the Mayor for you`, 'VP Desk › From Mayor', 'vp');
     const r1 = n(meet, r => r.status === 'returned') + n(par, r => r.status === 'returned') + n(act, r => r.status === 'returned'); if (r1) add('↩️', `${r1} proposal${s(r1)} returned by the Mayor`, 'VP Desk', 'vp');
   }
   if (role === 'secretary') {

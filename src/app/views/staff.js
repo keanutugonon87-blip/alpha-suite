@@ -28,10 +28,10 @@ const ICON = {
 ICON.calendar = '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'; ICON.ai = '<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'; ICON.tools = ICON.system; ICON.records = ICON.docs; ICON.inspection = ICON.watch || ICON.home; ICON['pd-today'] = ICON.home; ICON['pd-approvals'] = ICON.office || ICON.home; ICON['pd-people'] = ICON.officers || ICON.home; ICON['pd-more'] = ICON.roles || ICON.home; ICON.report = ICON.docs || ICON.notices || ICON.home; ICON.classup = ICON.officers || ICON.home; ICON.receipts = '<path d="M4 13l2-8h12l2 8"/><path d="M4 13v6h16v-6h-5a3 3 0 0 1-6 0z"/>'; ICON.marshal = ICON.watch || ICON.home; ICON.procurement = ICON.receipts; ICON.batches = ICON.receipts || ICON.treasury; ICON.treqs = ICON.requests || ICON.receipts; ICON.statements = ICON.pack || ICON.docs || ICON.receipts; ICON.fundreq = ICON.requests || ICON.receipts; ICON.access = ICON.officers || ICON.accounts || ICON.home; ICON.reqlog = ICON.docs || ICON.receipts; ICON.tickets = '<path d="M4 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1h16v-1a2 2 0 0 1 0-4v0a2 2 0 0 0 0-4V7H4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>'; ICON.money = ICON.treasury; ICON.class = ICON.watch; ICON.admin = ICON.roles;   // icons for the grouped entries
 for (const [h, src] of Object.entries(AREA_ICON)) ICON[h] = ICON[src];   // each area borrows the icon of its main screen
 const TABS = [
-  { id: 'home', label: 'Today', load: () => import('./home.js').then(m => m.mountHome), roles: ['mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio'] },
-  { id: 'calendar', label: 'Calendar', load: () => import('./calendar.js').then(m => m.mountCalendar), roles: ['mayor', 'vice_mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'general_marshal', 'dept_marshal'] },
+  { id: 'home', label: 'Today', load: () => import('./home.js').then(m => m.mountHome), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio'] },
+  { id: 'calendar', label: 'Calendar', load: () => import('./calendar.js').then(m => m.mountCalendar), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'general_marshal', 'dept_marshal'] },
   { id: 'marshal', label: 'Marshal Desk', load: () => import('./marshal.js').then(m => m.mountMarshal), roles: ['general_marshal', 'dept_marshal'] },
-  { id: 'directives', label: 'Directives', load: () => import('./directives.js').then(m => m.mountDirectives), roles: ['mayor', 'vice_mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'general_marshal', 'dept_marshal'] },
+  { id: 'directives', label: 'Directives', load: () => import('./directives.js').then(m => m.mountDirectives), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'general_marshal', 'dept_marshal'] },
   { id: 'report', label: 'Report up', load: () => import('./classreport.js').then(m => m.mountClassReport), roles: ['mayor'] },
   { id: 'receipts', label: 'Received', load: () => import('./receipts.js').then(m => m.mountReceipts), roles: ['secretary', 'vp_internal'] },
   { id: 'procurement', label: 'Initiatives', load: () => import('./procurement.js').then(m => m.mountProcurement), roles: ['vp_internal', 'vp_external', 'secretary', 'treasurer', 'mayor'] },
@@ -40,30 +40,30 @@ const TABS = [
   { id: 'statements', label: 'Statements', load: () => import('./statements.js').then(m => m.mountStatements), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'vp_external', 'auditor', 'mayor'] },
   { id: 'mayorfunds', label: 'Mayor fund requests', load: () => import('./classup.js').then(m => m.mountClassUp), roles: ['treasurer'] },
   { id: 'classup', label: 'Class Mayors', load: () => import('./classup.js').then(m => m.mountClassUp), roles: ['vp_internal'] },
-  { id: 'vp', label: 'VP Desk', load: () => import('./vp.js').then(m => m.mountVp), roles: ['vp_internal', 'vp_external', 'vice_mayor'] },
+  { id: 'vp', label: 'VP Desk', load: () => import('./vp.js').then(m => m.mountVp), roles: ['vp_internal', 'vp_external'] },
   { id: 'office', label: 'Desk', load: () => import('./office.js').then(m => m.mountOffice), roles: ['secretary', 'auditor', 'pio', 'marshall', 'mayor'] },
-  { id: 'treasury', label: 'Treasury', load: () => import('./treasury.js').then(m => m.mountTreasury), roles: ['mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary'] },
+  { id: 'treasury', label: 'Treasury', load: () => import('./treasury.js').then(m => m.mountTreasury), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary'] },
   { id: 'desk', label: 'Desk', load: () => import('./desk.js').then(m => m.mountDesk), roles: ['mayor', 'treasurer'] },
-  { id: 'balances', label: 'Balances', load: () => import('./balances.js').then(m => m.mountBalances), roles: ['mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary'] },
-  { id: 'watch', label: 'Watch', load: () => import('./watch.js').then(m => m.mountWatch), roles: ['mayor', 'vice_mayor', 'secretary', 'marshall', 'sails', 'treasurer', 'auditor', 'pio', 'general_marshal', 'dept_marshal'] },
+  { id: 'balances', label: 'Balances', load: () => import('./balances.js').then(m => m.mountBalances), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary'] },
+  { id: 'watch', label: 'Watch', load: () => import('./watch.js').then(m => m.mountWatch), roles: ['mayor', 'vp_internal', 'vp_external', 'secretary', 'marshall', 'sails', 'treasurer', 'auditor', 'pio', 'general_marshal', 'dept_marshal'] },
   { id: 'attendance', label: 'Attendance', load: () => import('./attendance.js').then(m => m.mountAttendance), roles: ['mayor', 'vp_external', 'secretary', 'marshall', 'sails', 'treasurer', 'auditor', 'pio', 'general_marshal', 'dept_marshal', 'class_secretary'] },
-  { id: 'requests', label: 'Budget', load: () => import('./requests.js').then(m => m.mountRequests), roles: ['mayor', 'vp_internal', 'vice_mayor', 'secretary', 'treasurer', 'auditor', 'marshall', 'sails', 'pio'] },
+  { id: 'requests', label: 'Budget', load: () => import('./requests.js').then(m => m.mountRequests), roles: ['mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer', 'auditor', 'marshall', 'sails', 'pio'] },
   { id: 'access', label: 'Student access', load: () => import('./access.js').then(m => m.mountAccess), roles: ['secretary', 'vp_internal', 'mayor'] },
   { id: 'reqlog', label: 'Request log', load: () => import('./access.js').then(m => m.mountReqLog), roles: ['secretary', 'vp_internal', 'mayor'] },
   { id: 'helplog', label: 'Help Desk', load: () => import('./helplog.js').then(m => m.mountHelpLog), roles: ['secretary', 'vp_internal', 'mayor'] },
   { id: 'tickets', label: 'Tickets', load: () => import('./tickets.js').then(m => m.mountTickets), roles: ['secretary', 'vp_internal', 'treasurer', 'mayor'] },
   { id: 'fundreq', label: 'Fund requests', load: () => import('./fundreq.js').then(m => m.mountFundReq), roles: ['treasurer', 'auditor', 'secretary', 'vp_internal', 'mayor'] },
-  { id: 'students', label: 'Students', load: () => import('./students.js').then(m => m.mountStudents), roles: ['mayor', 'vice_mayor', 'secretary', 'treasurer', 'auditor', 'class_secretary'] },
-  { id: 'officers', label: 'Officers', load: () => import('./officers.js').then(m => m.mountOfficers), roles: ['mayor', 'vice_mayor', 'secretary', 'pio', 'treasurer', 'auditor', 'marshall', 'sails'] },
-  { id: 'notices', label: 'Notices', load: () => import('./notices.js').then(m => m.mountNotices), roles: ['mayor', 'vice_mayor', 'secretary', 'pio'] },
-  { id: 'accounts', label: 'Accounts', load: () => import('./accounts.js').then(m => m.mountAccounts), roles: ['mayor', 'vice_mayor', 'auditor'] },
-  { id: 'archives', label: 'Archives', load: () => import('./archives.js').then(m => m.mountArchives), roles: ['secretary', 'mayor', 'vice_mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'pio', 'marshall', 'sails', 'class_secretary'] },
-  { id: 'docs', label: 'Documents', load: () => import('./docs.js').then(m => m.mountDocs), roles: ['vice_mayor', 'secretary'] },
-  { id: 'pack', label: 'Monthly pack', load: () => import('./pack.js').then(m => m.mountPack), roles: ['mayor', 'vice_mayor', 'secretary', 'treasurer', 'auditor', 'pio'] },
-  { id: 'duties', label: 'Duties', load: () => import('./duties.js').then(m => m.mountDuties), roles: ['mayor', 'vice_mayor'] },
-  { id: 'roles', label: 'Roles', load: () => import('./roles.js').then(m => m.mountRoles), roles: ['mayor', 'vice_mayor'] },
-  { id: 'system', label: 'System', load: () => import('./system.js').then(m => m.mountSystem), roles: ['mayor', 'vice_mayor', 'treasurer'] },
-  { id: 'ai', label: 'SAILS AI', load: () => import('./ai.js').then(m => m.mountAI), roles: ['mayor', 'vice_mayor', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'vp_internal', 'vp_external', 'sails_president', 'class_treasurer', 'general_marshal', 'dept_marshal'] },
+  { id: 'students', label: 'Students', load: () => import('./students.js').then(m => m.mountStudents), roles: ['mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer', 'auditor', 'class_secretary'] },
+  { id: 'officers', label: 'Officers', load: () => import('./officers.js').then(m => m.mountOfficers), roles: ['mayor', 'vp_internal', 'vp_external', 'secretary', 'pio', 'treasurer', 'auditor', 'marshall', 'sails'] },
+  { id: 'notices', label: 'Notices', load: () => import('./notices.js').then(m => m.mountNotices), roles: ['mayor', 'vp_internal', 'vp_external', 'secretary', 'pio'] },
+  { id: 'accounts', label: 'Accounts', load: () => import('./accounts.js').then(m => m.mountAccounts), roles: ['mayor', 'vp_internal', 'vp_external', 'auditor'] },
+  { id: 'archives', label: 'Archives', load: () => import('./archives.js').then(m => m.mountArchives), roles: ['secretary', 'mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'pio', 'marshall', 'sails', 'class_secretary'] },
+  { id: 'docs', label: 'Documents', load: () => import('./docs.js').then(m => m.mountDocs), roles: ['vp_internal', 'vp_external', 'secretary'] },
+  { id: 'pack', label: 'Monthly pack', load: () => import('./pack.js').then(m => m.mountPack), roles: ['mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer', 'auditor', 'pio'] },
+  { id: 'duties', label: 'Duties', load: () => import('./duties.js').then(m => m.mountDuties), roles: ['mayor', 'vp_internal', 'vp_external'] },
+  { id: 'roles', label: 'Roles', load: () => import('./roles.js').then(m => m.mountRoles), roles: ['mayor', 'vp_internal', 'vp_external'] },
+  { id: 'system', label: 'System', load: () => import('./system.js').then(m => m.mountSystem), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer'] },
+  { id: 'ai', label: 'SAILS AI', load: () => import('./ai.js').then(m => m.mountAI), roles: ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor', 'secretary', 'class_secretary', 'marshall', 'sails', 'pio', 'sails_president', 'class_treasurer', 'general_marshal', 'dept_marshal'] },
 ];
 
 const TABKEY = {'home': 'tabHome', 'treasury': 'tabTreasury', 'balances': 'tabBalances', 'watch': 'tabWatch', 'attendance': 'tabAttend', 'desk': 'tabDesk', 'vp': 'tabVp', 'requests': 'tabBudget', 'students': 'tabStudents', 'officers': 'tabOfficers', 'notices': 'tabNotices', 'accounts': 'tabAccounts', 'docs': 'tabDocs', 'duties': 'tabDuties', 'roles': 'tabRoles', 'system': 'tabSystem'};
@@ -137,7 +137,7 @@ export async function renderStaff(root, tabId) {
 
   // A Vice President or the SAILS General Marshal named as the President's deputy gets the President Desk while the deputy period is active.
   const deputy = ['vp_internal', 'vp_external', 'general_marshal'].includes(p.role) ? await sb.rpc('v2_deputy_status').then(r => !!(r.data && r.data.me && r.data.active_now), () => false) : false;
-  const isVp = ['vp_internal', 'vp_external'].includes(p.role), has = r => r.includes(p.role) || (isVp && r.includes('vice_mayor')) || (p.role === 'class_treasurer' && r.includes('treasurer'));
+  const isVp = ['vp_internal', 'vp_external'].includes(p.role), has = r => r.includes(p.role) || (p.role === 'class_treasurer' && r.includes('treasurer'));
   const ctx = { profile: p, mode, collects: p.role === 'class_treasurer', can: (...r) => has(r) || (p.role === 'mayor' && mode !== 'pres' && r.some(x => ['secretary', 'pio'].includes(x))), section: null };
   const OFFICE = { secretary: 'SAILS Secretary Desk', auditor: 'SAILS Audit Desk', pio: 'SAILS PIO Desk', marshall: 'Class Marshal Desk', mayor: 'President Desk' };
   let tabs = TABS.filter(t => has(t.roles)).map(t => t.id === 'office' ? { ...t, label: OFFICE[p.role] } : t);
@@ -218,7 +218,7 @@ export async function renderStaff(root, tabId) {
     (m, close) => m.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { close(); location.hash = '#/staff/' + b.dataset.go; })));
   // A small number on Treasury shows how many entries are waiting for approval (only for officers who can approve them)
   let stopBadge = () => {};
-  if (has(['mayor', 'vice_mayor', 'auditor', 'treasurer'])) {
+  if (has(['mayor', 'vp_internal', 'vp_external', 'auditor', 'treasurer'])) {
     const bdg = root.querySelector('#bdg'), count = () => sb.from('v2_entries').select('id', { count: 'exact', head: true }).eq('status', 'pending')
       .then(r => { const n = r.count || 0; if (bdg) { bdg.hidden = !n; bdg.textContent = n > 9 ? '9+' : n; bdg.closest('button').setAttribute('aria-label', n ? `Treasury, ${n} waiting for approval` : 'Treasury'); } }, () => {});
     count(); try { stopBadge = watch(['v2_entries'], () => count()) || stopBadge; } catch { /* realtime unavailable: the number refreshes on the next visit */ }
