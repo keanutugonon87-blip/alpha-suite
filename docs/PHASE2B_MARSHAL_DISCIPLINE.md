@@ -24,7 +24,9 @@ Row-scope helpers stay exactly as they are (`v2__unit_ok`, `v2__marshal_sees`, `
 | `marshal.inspection_run` | General Marshal | `v2_inspection_open`, `v2_inspection_close` |
 | `marshal.ask_request` | Dept Marshal | `v2_marshal_ask` |
 
-"President" here is the existing check `v2_is_president()`: the SAILS President, an active deputy, or (only when no SAILS President exists) a Class Mayor.
+"President" here is the existing check `v2_is_president()`. It is true for the SAILS President, and for a deputy while a deputy is in effect.
+When the SAILS President is away, the President names a deputy (`v2_deputy_set`): a VP Internal, a VP External or the General Marshal, for up to 14 days, from a start date to an end date.
+Only the SAILS President can name or end a deputy. The deputy holds the President's powers only between those dates. Separately, if no SAILS President account exists at all (a vacancy, not an absence), a Class Mayor passes the same check.
 
 ## Left alone on purpose
 - Reads that mean "any signed-in staff" (`v2_is_staff()`): violations read, standards read, inspections read. That helper is used in 17 other policies and gets its own capability later.
@@ -34,8 +36,12 @@ Row-scope helpers stay exactly as they are (`v2__unit_ok`, `v2__marshal_sees`, `
 ## Things I noticed
 - Four violation and photo policies list the role `sails`, which was removed. It matches nobody, so dropping it changes nothing.
 - `discipline.assign_followup` excludes VP External while `discipline.record` includes both VPs. I copy it as it is; whether that is intended is your call.
-- The Class Mayor holding President powers when no SAILS President exists is a fallback that cannot be exercised now (a President exists), so the test cannot cover it.
+- The President's absence is handled by the deputy, not by the Class Mayor. The Class Mayor passes the President check only when no SAILS President account exists, which is a vacancy, not an absence. Both paths can be tested in a rolled-back transaction, and I did that on 12 Dec 2026 (see below).
 - The General Marshal reads every incident and request; the Dept Marshal only their own. That is row scope and stays in the policies.
+
+## Deputy and vacancy check (done, rolled back)
+With the same `v2_can` design and a throwaway capability held by `president`: a VP Internal with no deputy row gets false; named deputy for today to +3 days gets true; the VP External in the same period stays false; the Class Mayor stays false while a SAILS President exists; the VP Internal is false again once the deputy is revoked; with the SAILS President account simulated away, the Class Mayor gets true.
+Every answer matched `v2_is_president()`. Afterwards no deputy row, capability row or role change remained.
 
 ## How it will be checked
 Each row above becomes one line in the equivalence test (old rule written as SQL, compared with `v2_can(...)` for all 13 roles, temporary accounts for roles without one).

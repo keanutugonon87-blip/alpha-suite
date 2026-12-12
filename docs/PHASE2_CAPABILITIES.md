@@ -7,7 +7,7 @@ Check file: `supabase/tests/capabilities_equivalence.sql`.
 Equivalence trial, 12 Dec 2026 (rolled back, then confirmed that no extra account, capability or role row remained): four throwaway capabilities copying the Treasurer rule,
 the VP rule, the President rule and the any-staff rule gave the same answer as the old rule for all 13 working roles (52 comparisons, 0 differences).
 8 roles used the existing accounts; the Auditor, Class Treasurer, Class Secretary, General Marshal and Dept Marshal used temporary accounts that exist only inside that transaction.
-Not covered: the deputy path of the President check (no deputy was active).
+The deputy path of the President check (a named VP Internal acting for the SAILS President) and the vacancy case (no SAILS President account) were checked separately the same way, rolled back: `v2_can` matched `v2_is_president()` in every case (see `docs/PHASE2B_MARSHAL_DISCIPLINE.md`).
 
 ## Why
 Who may do what is written in the database in about 130 places, each with its own list of roles. That is secure but hard to review
