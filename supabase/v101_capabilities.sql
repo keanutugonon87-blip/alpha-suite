@@ -1,7 +1,7 @@
--- PHASE 2a DRAFT: capability tables and the v2_can() check.  NOT APPLIED. NOT NUMBERED.
--- It is additive: it creates two tables and one function and changes no existing policy or function,
--- so no role can gain or lose anything by applying it. Nothing reads these tables until a later step (2b)
--- swaps one policy at a time. Rename to the next free vNNN number when approved.
+-- v101: capability layer, step 2a (Phase 2). Applied 12 Dec 2026 after a rolled-back trial.
+-- Additive: two tables and one function. No existing policy or function was changed, and nothing reads these
+-- tables yet, so no role gained or lost anything. Later steps (2b) move one module at a time onto v2_can().
+-- Design: docs/PHASE2_CAPABILITIES.md.   Check: supabase/tests/capabilities_equivalence.sql.
 -- Undo: drop function public.v2_can(text); drop table public.v2_role_capabilities; drop table public.v2_capabilities;
 
 create table public.v2_capabilities (

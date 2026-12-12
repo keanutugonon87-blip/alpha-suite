@@ -15,7 +15,7 @@ Supabase project `gxwgkbplscsduscoeoph`.
 - Tables are `v2_*` with row-level security on every table; role checks live in the policies and in `SECURITY DEFINER` functions.
 - Officers sign in with Supabase Auth; students use a PIN or QR through the `student-auth` function after approval.
 - Edge functions in `supabase/functions/`: `student-auth`, `sails-ai`, `help-ai`, `drive-sync`, `notify-announcement`, `weekly-backup`. `qr-token` was retired on 11 Dec 2026 and now answers 410; its old source is in `supabase/retired/`.
-- Database changes are numbered files in `supabase/` (v3 to v100). Each is applied by hand after review, and carries undo notes.
+- Database changes are numbered files in `supabase/` (v3 to v101). Each is applied by hand after review, and carries undo notes.
 - No service-role key or other secret belongs in `src/`. The Supabase publishable key in `src/app/core.js` is meant to be public.
 
 ## Develop

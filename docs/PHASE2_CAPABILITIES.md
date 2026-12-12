@@ -1,12 +1,13 @@
 # Phase 2: capability layer and access tests (design, not applied)
 
-Status: design and draft SQL. Nothing is applied to the database.
-Trial run 12 Dec 2026 (approved by the owner), inside a transaction that was rolled back, then confirmed that no table or function was left behind:
-the draft created cleanly; three throwaway capabilities copying the Treasurer rule, the VP rule and the President rule matched the old rules
-(`v2_has_role('treasurer')`, `v2_has_role('vice_mayor')`, `v2_is_president()`) for every one of the 8 roles that have an account (40 comparisons, 0 differences);
-an unknown or empty capability gave false for all of them; `anon` cannot run `v2_can`, `authenticated` can; the new tables have read policies only (no write policy).
-Not covered by the trial: the Auditor, Class Treasurer, Class Secretary, General Marshal and Dept Marshal (no accounts), and the deputy path of the President check (no deputy was active).
-Files: `supabase/drafts/p2a_capabilities_DRAFT.sql` (structure), `supabase/tests/capabilities_equivalence.sql` (rolled-back check).
+Status: step 2a (`supabase/v101_capabilities.sql`) was applied to the live database on 12 Dec 2026 with the owner's approval, after a rolled-back trial.
+It adds two empty tables (`v2_capabilities`, `v2_role_capabilities`) and the `v2_can()` function. Nothing reads them yet, so no role gained or lost anything.
+Checked after applying: the tables are empty, row-level security is on, they have read policies only, `anon` cannot run `v2_can`, `authenticated` can.
+Check file: `supabase/tests/capabilities_equivalence.sql`.
+Equivalence trial, 12 Dec 2026 (rolled back, then confirmed that no extra account, capability or role row remained): four throwaway capabilities copying the Treasurer rule,
+the VP rule, the President rule and the any-staff rule gave the same answer as the old rule for all 13 working roles (52 comparisons, 0 differences).
+8 roles used the existing accounts; the Auditor, Class Treasurer, Class Secretary, General Marshal and Dept Marshal used temporary accounts that exist only inside that transaction.
+Not covered: the deputy path of the President check (no deputy was active).
 
 ## Why
 Who may do what is written in the database in about 130 places, each with its own list of roles. That is secure but hard to review
@@ -34,7 +35,7 @@ built on named capabilities from the start.
 
 ## The access test
 `supabase/tests/capabilities_equivalence.sql` follows the style of `access_rules.sql`: one transaction, always ends in an exception, nothing is saved. For each capability it lists the old rule as SQL and, signed in as each role that has an account, compares `v2_can(...)` with that old rule. Mismatches are printed as FAIL. Roles without an account are printed as NOT TESTED, never as passed.
-Gap to close first: only 8 of the 13 working roles have an account today (no Auditor, Class Treasurer, Class Secretary, General Marshal or Dept Marshal). Those need test accounts, or the test has to simulate the role inside the transaction; the second option is possible but I have not checked that the guard triggers on `v2_profiles` allow it.
+Roles without a real account (Auditor, Class Treasurer, Class Secretary, General Marshal, Dept Marshal) are tested with temporary accounts created inside the same rolled-back transaction, so no extra privileged login exists in the live system. If you also want permanent demo logins for trying the screens by hand, that is a separate decision.
 
 ## Order of modules (smallest and clearest first)
 Marshal and discipline → Secretariat (archives, desk receipts, office records) → Events and scans → Council and VP desk → Finance (largest; Treasurer, Class Treasurer, Auditor, funds, procurement) → profiles and roles last.
@@ -47,6 +48,5 @@ Finance goes late on purpose: it holds money, and the Class Mayor no longer reco
 - Permission changes are made by numbered files, applied by hand after review, each with undo notes, and not applied until you approve.
 
 ## What I need from you
-1. Approval to run the 2a draft inside a rolled-back transaction first (creates the tables, runs a check, then discards everything). Then, separately, approval to apply it for real.
-2. A decision on test accounts for the five roles that have none.
-3. The open policy questions from the assessment still stand, in particular whether to add a Super Administrator and who approves what; capabilities make those changes small, but they remain your decision.
+1. Nothing is blocking 2b's first module. I would start with Marshal and discipline and show you the capability list for that module before any policy is changed.
+2. The open policy questions from the assessment still stand, in particular whether to add a Super Administrator and who approves what; capabilities make those changes small, but they remain your decision.
