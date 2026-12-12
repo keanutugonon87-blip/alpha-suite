@@ -31,3 +31,4 @@ Commit the build output; GitHub Pages serves the repository as it is. Hashed fil
 - `docs/WEBSITE_UPGRADE_GAP_AUDIT.md` audit notes and open owner decisions.
 - `docs/SAILS_AI.md` the AI helper.
 - `supabase/tests/access_rules.sql` rolled-back checks for student access rules.
+- `docs/PHASE2_CAPABILITIES.md` design for the capability layer (draft only, in `supabase/drafts/`; not applied).
