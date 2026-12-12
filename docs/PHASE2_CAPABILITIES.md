@@ -1,6 +1,11 @@
 # Phase 2: capability layer and access tests (design, not applied)
 
-Status: design and draft SQL only. Nothing here has been applied to the database or tested against it.
+Status: design and draft SQL. Nothing is applied to the database.
+Trial run 12 Dec 2026 (approved by the owner), inside a transaction that was rolled back, then confirmed that no table or function was left behind:
+the draft created cleanly; three throwaway capabilities copying the Treasurer rule, the VP rule and the President rule matched the old rules
+(`v2_has_role('treasurer')`, `v2_has_role('vice_mayor')`, `v2_is_president()`) for every one of the 8 roles that have an account (40 comparisons, 0 differences);
+an unknown or empty capability gave false for all of them; `anon` cannot run `v2_can`, `authenticated` can; the new tables have read policies only (no write policy).
+Not covered by the trial: the Auditor, Class Treasurer, Class Secretary, General Marshal and Dept Marshal (no accounts), and the deputy path of the President check (no deputy was active).
 Files: `supabase/drafts/p2a_capabilities_DRAFT.sql` (structure), `supabase/tests/capabilities_equivalence.sql` (rolled-back check).
 
 ## Why
