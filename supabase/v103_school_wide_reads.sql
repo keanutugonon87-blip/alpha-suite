@@ -1,4 +1,4 @@
--- v103: school-wide read rules no longer include the Class Mayor. DRAFT, NOT APPLIED (tested in a rolled-back run on 14 Dec 2026).
+-- v103: school-wide read rules no longer include the Class Mayor. APPLIED to the live database on 14 Dec 2026 (migration v103_school_wide_reads).
 -- Class governance is a small body inside the classroom and answers to SAILS (review of 14 Dec 2026, Finding 2).
 -- Nine of the ten read rules simply drop the Class Mayor. The tenth (profiles_read) keeps the Class Mayor's view of the
 -- SAILS officers they answer to, and limits class officers to the Class Mayor's own section.
