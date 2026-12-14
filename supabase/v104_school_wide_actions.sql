@@ -1,4 +1,4 @@
--- v104: school-wide actions no longer open to every Class Mayor. DRAFT, NOT APPLIED (tested in a rolled-back run on 14 Dec 2026).
+-- v104: school-wide actions no longer open to every Class Mayor. APPLIED to the live database on 15 Dec 2026 (migration v104_school_wide_actions).
 -- Review of 14 Dec 2026, Finding 3. Class governance is a small body inside the classroom and answers to SAILS.
 -- Owner's answer on 14 Dec: Class Mayors do not use the duty list, the calendar of activities or the folders.
 -- What changes (every other role keeps exactly what it has today):
