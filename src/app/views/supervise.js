@@ -62,7 +62,7 @@ const ACCESS = [
 ];
 
 async function records(el, ctx) {
-  const real = ctx.mode === 'pres' || ctx.mode === 'acting';
+  const real = ctx.mode === 'pres';
   const [dep, log] = await Promise.all([rpc('v2_deputy_status'), sb.from('v2_role_log').select('*').order('at', { ascending: false }).limit(40).then(r => r.error ? null : r.data || [], () => null)]);
   const tonight = todayISO();
   el.innerHTML = `

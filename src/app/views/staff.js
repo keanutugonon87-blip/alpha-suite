@@ -131,7 +131,7 @@ export async function renderStaff(root, tabId) {
   // The SAILS President account runs the President Desk. The server knows the real role; the screens reuse the Mayor's President Desk.
   const realPres = p.role === 'sails_president';
   if (realPres) p = { ...p, role: 'mayor', real: 'sails_president' };
-  // Mode: 'pres' (President account), 'class' (Class Mayor while a President account exists), 'acting' (Mayor acting as President until one exists)
+  // Mode: 'pres' (SAILS President account) or 'class' (Class Mayor, always class level; a Class Mayor never acts as the President)
   const mode = realPres ? 'pres' : p.role === 'mayor' ? 'class' : null;
   window.__sailsHelp = { role: p.role, real: p.real || null };
 
@@ -149,7 +149,7 @@ export async function renderStaff(root, tabId) {
   if (mode === 'class') { if (tabId === 'pack') tabId = 'report'; tabs = tabs.filter(t => t.id !== 'pack').map(t => t.id === 'report' ? { ...t, label: 'SAILS Report', load: () => import('./classreport.js').then(m => m.mountSailsReport) } : t); }
   if (mode === 'class') tabs = tabs.filter(t => t.id !== 'vp').map(t => t.id === 'office' ? { ...t, label: 'Mayor Desk', load: () => import('./mayordesk.js').then(m => m.mountMayorDesk) } : t);
   if (mode === 'pres') tabs = tabs.filter(t => t.id === 'office' || t.id === 'ai' || t.id === 'fundreq' || t.id === 'directives' || t.id === 'vp' || t.id === 'accounts' || t.id === 'system' || t.id === 'access' || t.id === 'reqlog' || t.id === 'helplog' || t.id === 'tickets' || t.id === 'archives');
-  if (mode !== 'pres' && mode !== 'acting') tabs = tabs.filter(t => t.id !== 'report' || mode === 'class');
+  if (mode !== 'pres') tabs = tabs.filter(t => t.id !== 'report' || mode === 'class');
   // The President has one desk: Directives, VP Desk and Approvals sit inside it. Old links to #/staff/directives or #/staff/vp still land there.
   if (p.role === 'mayor' && mode !== 'class') { tabs = tabs.filter(t => t.id !== 'directives' && t.id !== 'vp').map(t => t.id === 'office' ? { ...t, load: () => import('./president.js').then(m => m.mountPresident) } : t); if (tabId === 'directives' || tabId === 'vp' || tabId === 'classup') { ctx.section = tabId; tabId = 'office'; } }
   if (p.role === 'mayor' && mode !== 'class') { const o = tabs.find(t => t.id === 'office'), rest = tabs.filter(t => t.id !== 'office'); tabs = [...rest.slice(0, 1), o, ...rest.slice(1)]; }   // Today, then the President Desk

@@ -6,7 +6,7 @@ const ST = { planned: ['Planned', 'warn'], held: ['Held, minutes not closed', 'b
 
 export async function mountCouncil(el, ctx) {
   let ms = [], att = [], acts = [], owners = [], open = null, setup = false;
-  const mayRun = ctx.mode === 'pres' || ctx.mode === 'acting';
+  const mayRun = ctx.mode === 'pres';
   el.innerHTML = skeleton(3);
   const Q = (t, f) => (f ? f(sb.from(t).select('*')) : sb.from(t).select('*')).then(r => r.error ? (setup = true, []) : r.data || [], () => []);
   async function load() {
