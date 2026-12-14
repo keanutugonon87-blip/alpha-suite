@@ -1,4 +1,4 @@
--- v102: a Class Mayor never acts as the SAILS President. DRAFT, NOT APPLIED.
+-- v102: a Class Mayor never acts as the SAILS President. APPLIED to the live database on 14 Dec 2026 (migration v102_no_mayor_as_president).
 -- Class governance is a small body inside the classroom and answers to SAILS. Until now three functions let any
 -- Class Mayor stand in as President whenever no SAILS President account existed (a v46 transition rule).
 -- After this file: with no SAILS President account the seat is simply vacant (nobody holds President powers,
