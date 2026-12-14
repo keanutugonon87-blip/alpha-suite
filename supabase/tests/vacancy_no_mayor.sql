@@ -40,6 +40,8 @@ begin
     got := public.v2_is_president();
     if got is false then n_pass := n_pass + 1; else n_fail := n_fail + 1; res := res || 'FAIL mayor is President (President present)'; end if;
   end loop;
+  perform set_config('request.jwt.claim.sub', pres.user_id::text, true);
+  if public.v2_is_president() and public.v2_is_real_president() then n_pass := n_pass + 1; else n_fail := n_fail + 1; res := res || 'FAIL the SAILS President no longer passes the President test'; end if;
   perform set_config('request.jwt.claim.sub', '', true);
   update public.v2_profiles set role = 'pending' where user_id = pres.user_id;   -- simulate the SAILS President away
   for m in select user_id from public.v2_profiles where role = 'mayor' loop
