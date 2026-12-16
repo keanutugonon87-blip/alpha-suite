@@ -1,7 +1,7 @@
 # Phase 2b, module 1: Marshal and discipline (proposal; no rule changed)
 
 Read from the live database on 12 Dec 2026. This lists what the module's rules say today and the capabilities I propose to replace them.
-Nothing has been changed. Next step after you approve the list: write the seed and the policy swaps as one numbered file (v102), run the
+Nothing has been changed. Next step after you approve the list: write the seed and the policy swaps as one numbered file (v105), run the
 equivalence test with these rules added, and show you the result before applying.
 
 ## Scope of the module
@@ -26,7 +26,7 @@ Row-scope helpers stay exactly as they are (`v2__unit_ok`, `v2__marshal_sees`, `
 
 "President" here is the existing check `v2_is_president()`. It is true for the SAILS President, and for a deputy while a deputy is in effect.
 When the SAILS President is away, the President names a deputy (`v2_deputy_set`): a VP Internal, a VP External or the General Marshal, for up to 14 days, from a start date to an end date.
-Only the SAILS President can name or end a deputy. The deputy holds the President's powers only between those dates. Separately, if no SAILS President account exists at all (a vacancy, not an absence), a Class Mayor passes the same check.
+Only the SAILS President can name or end a deputy. The deputy holds the President's powers only between those dates. Since v102 (14 Dec 2026) a Class Mayor never passes this check: with no SAILS President account the seat is simply vacant.
 
 ## Left alone on purpose
 - Reads that mean "any signed-in staff" (`v2_is_staff()`): violations read, standards read, inspections read. That helper is used in 17 other policies and gets its own capability later.
@@ -36,11 +36,11 @@ Only the SAILS President can name or end a deputy. The deputy holds the Presiden
 ## Things I noticed
 - Four violation and photo policies list the role `sails`, which was removed. It matches nobody, so dropping it changes nothing.
 - `discipline.assign_followup` excludes VP External while `discipline.record` includes both VPs. I copy it as it is; whether that is intended is your call.
-- The President's absence is handled by the deputy, not by the Class Mayor. The Class Mayor passes the President check only when no SAILS President account exists, which is a vacancy, not an absence. Both paths can be tested in a rolled-back transaction, and I did that on 12 Dec 2026 (see below).
+- The President's absence is handled by the deputy, not by the Class Mayor. Until v102 the Class Mayor also passed the President check when no SAILS President account existed; that fallback is removed. Both paths were tested in a rolled-back transaction on 12 Dec 2026 (see below), and again after v102.
 - The General Marshal reads every incident and request; the Dept Marshal only their own. That is row scope and stays in the policies.
 
 ## Deputy and vacancy check (done, rolled back)
-With the same `v2_can` design and a throwaway capability held by `president`: a VP Internal with no deputy row gets false; named deputy for today to +3 days gets true; the VP External in the same period stays false; the Class Mayor stays false while a SAILS President exists; the VP Internal is false again once the deputy is revoked; with the SAILS President account simulated away, the Class Mayor gets true.
+With the same `v2_can` design and a throwaway capability held by `president`: a VP Internal with no deputy row gets false; named deputy for today to +3 days gets true; the VP External in the same period stays false; the Class Mayor stays false while a SAILS President exists; the VP Internal is false again once the deputy is revoked; with the SAILS President account simulated away, the Class Mayor got true (that was the old fallback; since v102 the same test gives false).
 Every answer matched `v2_is_president()`. Afterwards no deputy row, capability row or role change remained.
 
 ## How it will be checked
