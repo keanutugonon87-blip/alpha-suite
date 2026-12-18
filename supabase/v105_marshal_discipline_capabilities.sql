@@ -1,4 +1,4 @@
--- v105: Phase 2b, module 1 (Marshal and discipline) moves onto the capability layer. DRAFT, NOT APPLIED.
+-- v105: Phase 2b, module 1 (Marshal and discipline) moves onto the capability layer. APPLIED 18 Dec 2026 (migration v105_marshal_discipline_capabilities).
 -- Approved by the owner on 18 Dec 2026: the 11 capabilities in docs/PHASE2B_MARSHAL_DISCIPLINE.md, and discipline.assign_followup
 -- stays without the VP External, as today. One correction to that table: marshal.assign_blocks also lists the General Marshal,
 -- because today's v2_marshal_block_set already lets the General Marshal assign blocks (President, SAILS President, General Marshal).

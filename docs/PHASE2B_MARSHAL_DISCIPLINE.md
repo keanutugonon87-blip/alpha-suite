@@ -1,4 +1,6 @@
-# Phase 2b, module 1: Marshal and discipline (proposal; no rule changed)
+# Phase 2b, module 1: Marshal and discipline (APPLIED 18 Dec 2026 as v105)
+
+**Status:** approved 18 Dec 2026 and applied as `v105_marshal_discipline_capabilities`. `marshal.assign_blocks` also lists the General Marshal (today's gate already allowed it). Rolled-back test before applying: 495 capability comparisons, 0 differ; 1,032 before/after checks identical; the only change is that accounts whose role resolves to nothing (idle student accounts) are now refused by 7 functions that used to let them through. The text below is the original proposal.
 
 Read from the live database on 12 Dec 2026. This lists what the module's rules say today and the capabilities I propose to replace them.
 Nothing has been changed. Next step after you approve the list: write the seed and the policy swaps as one numbered file (v105), run the
