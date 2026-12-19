@@ -1,0 +1,192 @@
+# Phase 2b, remaining modules: proposed capabilities (proposal; no rule changed)
+
+Read from the live database on 18–19 Dec 2026, after v105. Nothing has been changed. Module 1 (Marshal and discipline) is applied (v105).
+This lists, for the five modules still on hard-coded role lists, the capabilities I propose and who holds each one **exactly as today**.
+Same method as module 1: you approve a list, I write one numbered file, run the equivalence and before/after tests in a rolled-back transaction, show you the result, and apply only after you say so.
+
+Counts: 64 tables outside module 1 and the capability tables have role-based policies (114 policies), and 159 functions check a role (141 have a readable "if … then raise exception" gate; the other 18 are helpers or readers).
+"President" below means the existing check `v2_is_president()` (the SAILS President, or a deputy while one is named). "SAILS President" means the account role `sails_president` only, which is what `v2_is_real_president()` tests today; where a rule says "real president" I list `sails_president`.
+Row scope stays where it is (`v2__unit_ok`, `v2__my_unit`, own-row tests, status conditions). Capabilities answer "may this role do it at all".
+
+## Found while reading (needs your decision; none of it is changed)
+1. **The President cannot approve or return a VP proposal.** The row rules say the President decides VP activities, meetings and partners, but the trigger `v2_vp_guard` only recognises the role `mayor` (the Class Mayor, who the row rules keep out). Tested rolled back as the SAILS President on a proposal written by the VP External: approving, returning with a note, and returning without a note were all refused ("Only the Mayor can change this…", "Only the Mayor writes the approval note"). The VP tables are empty, so nobody has hit it yet. This is the same old top-officer meaning of "Mayor" that v102 removed elsewhere. Proposed fix: let `v2_is_president()` take the Mayor's place in that trigger.
+2. **`v2_deleg_done` (mark a VP task done) lets the Class Mayor through and leaves the President out.** The gate is `role in ('mayor','vp_internal','vp_external','vice_mayor')`. It runs with the function owner's rights, so row rules do not stop a Class Mayor. Same cause as 1. Proposed fix: President and the two VPs. The delegations table is empty.
+3. **43 functions skip their check for an account whose role resolves to nothing** (a student-linked account idle for more than 30 days, or a signed-in account without a role), the same hole v104 and v105 closed in 3 + 7 functions. They are listed per module below. Moving each module onto `v2_can` closes them; nothing else changes for working accounts.
+4. **VP tables: the write split looks accidental.** `vp_acts_write`, `vp_council_write`, `vp_partners_write`, `vp_reps_write` list `vp_external` and the retired `vice_mayor`, so only the VP External can write them. `vp_meetings_write` and `vp_res_write` list `vp_internal` and `vice_mayor`, so only the VP Internal can. `vp_tasks_write` lets both. I copy it as it is. Is the split intended?
+5. **Module 1 missed one rule:** the trigger `v2_excuse_guard` (accepting or rejecting a violation excuse: Class Mayor and the VPs). It belongs with discipline. I propose `discipline.decide_excuse` (mayor, vp_internal, vp_external) in the same file as module 2.
+6. Several error messages name retired roles ("Only the Mayor or Vice Mayor can start a backup", "Only the Mayor or Secretary can delete a document" where the check is Secretary only). I would reword them in passing; behaviour does not change.
+
+## Module 2: Secretariat (archive, records, folders, trash, calendar, access requests, desk receipts, announcements)
+| Capability | Holders (as today) | Replaces |
+|---|---|---|
+| `archive.read_drafts` | secretary, vp_internal, president | archive_read (unpublished), appeals_read, `v2_archive_history` |
+| `archive.write` | secretary | `v2_archive_save`, `_submit`, `_delete` |
+| `archive.review` | vp_internal | `v2_archive_review` |
+| `archive.decide` | president | `v2_archive_decide` |
+| `archive.appeal` | class_secretary | `v2_archive_appeal` |
+| `archive.answer_appeal` | secretary, vp_internal, president | `v2_archive_appeal_resolve` |
+| `records.edit` | secretary, vp_internal, vp_external | `v2_doc_save`, `v2_doc_file_add` |
+| `records.manage` | secretary | `v2_doc_review`, `v2_doc_delete`, `v2_doc_file_remove` |
+| `records.approve` | vp_internal | `v2_doc_approve` |
+| `records.classify` | auditor | `v2_doc_classify` |
+| `records.publish` | pio | `v2_doc_publish` |
+| `records.read_confidential` | secretary, auditor | office_read (confidential part) |
+| `records.delete_approved` | president | `v2_office_del_guard` |
+| `records.drive_view` | secretary, sails_president | `v2_docs_list`, `v2_drive_status` |
+| `records.requests_view` | secretary, auditor | record_requests_read (secretary part) |
+| `records.answer_request` | secretary, sails_president | `v2_record_answer` (secretary part) |
+| `folders.manage` | secretary, sails_president | `v2_folder_save`, `_delete` |
+| `trash.read` | secretary | trash_read (the President cannot read it today) |
+| `trash.manage` | secretary, president | `v2_trash_delete`, `_remove`, `_restore` |
+| `calendar.edit` | secretary, president | `v2_coa_save`, `_submit` |
+| `calendar.decide` | president | `v2_coa_decide` |
+| `calendar.see_pending` | president, vp_internal, vp_external, auditor | coa_read (role part) |
+| `calendar.conflicts` | president, vp_internal, vp_external | `v2_coa_conflicts` |
+| `access.view` | secretary, vp_internal, president | access_read, `v2_access_list`, `v2_request_log` |
+| `access.decide_vp` | vp_internal | `v2_access_decide` (VP Internal step) |
+| `access.decide_president` | president | `v2_access_decide` (President step) |
+| `desk.file_receipt` | mayor | receipts_add (own row) |
+| `desk.view_all` | secretary, vp_internal, president | receipts_read, `v2_receipt_overview` |
+| `announcements.manage` | pio, secretary, vp_internal, vp_external, president | announcement write policies |
+| `announcements.send` | pio, sails_president | `v2_announce_post` |
+| `faq.manage` | secretary, vp_internal, vp_external, president | faq_write |
+| `discipline.decide_excuse` | mayor, vp_internal, vp_external | `v2_excuse_guard` (module 1 leftover) |
+
+Null-role hole closed here: `v2_access_decide`, `v2_access_list`, `v2_announce_post`, `v2_archive_appeal`, `_appeal_resolve`, `_delete`, `_review`, `_save`, `_submit`, `v2_coa_conflicts`, `v2_docs_list`, `v2_drive_status`, `v2_receipt_overview`, `v2_record_answer`, `v2_request_log`.
+Left alone: reads for "any signed-in staff" (`v2_is_staff()`), own-row rules, `v2_office_can` (kind-by-kind rule table for office records, to be read when drafting).
+
+## Module 3: Events and scans
+| Capability | Holders (as today) | Replaces |
+|---|---|---|
+| `events.manage` | vp_external | events_write (still limited by `v2__unit_ok`), `v2_event_compile`, `v2_event_order`, `v2_event_send_report` |
+| `events.notify_students` | mayor, pio, sails_president | coarse gate of `v2_event_notify` (the Mayor-only-for-own-section row rule stays in the function) |
+| `scans.record` | mayor, vp_external, marshall, class_secretary | escans_insert (limited by `v2__unit_ok`) |
+| `scans.delete_any` | vp_external | escans_delete (first branch) |
+| `scans.delete_own` | marshall, class_secretary | escans_delete (own scans) |
+| `scans.record_block` | general_marshal, dept_marshal | escans_marshal_ins/read/del, events_marshal_read (role part; the block and scanner rules stay) |
+| `scans.resolve_token` | mayor, vp_internal, vp_external, secretary, treasurer, class_treasurer, marshall, dept_marshal, general_marshal | `v2_resolve_token` coarse gate (Class Treasurer still needs a Treasurer grant; inspection and block checks stay) |
+| `scans.member_token` | sails_president, vp_internal, vp_external, secretary | `v2_member_token` |
+
+Left alone: events_read and escans_read hide events from the Secretary until the report is sent and from class officers until the scanners are set; that is a row condition, not a role list. Null-role hole closed: `v2_resolve_token`.
+
+## Module 4: Council and VP desk
+| Capability | Holders (as today) | Replaces |
+|---|---|---|
+| `org.see_all` | president, vp_internal, vp_external, general_marshal | council reads (3 tables), `v2_president_overview`, units_read, seat_holders_read, profiles_read (that clause) |
+| `council.run` | president | `v2_council_save`, `_close`, `_delete`, `_attend`, `_action`, `_share` |
+| `council.view_shared` | mayor | council_meetings_mayor_read (role part; the "shared" flag stays) |
+| `decisions.view` | president, auditor | decisions_read |
+| `memos.send` | president | `v2_memo_send`, `v2_memo_status` |
+| `approvals.ask` | president | `v2_question_ask` |
+| `scorecard.view` | president | `v2_scorecard` |
+| `directives.issue` | mayor, sails_president, vp_internal, vp_external, general_marshal, treasurer, secretary, dept_marshal | `v2__directive_make` coarse gate (who-may-direct-whom matrix `v2__directive_may` stays as data) |
+| `directives.template` | mayor, sails_president, vp_internal, vp_external, general_marshal | `v2_template_save` coarse gate |
+| `vpdesk.view` | president, vp_internal, vp_external | read policies of activities, delegations, meetings, partners |
+| `vpdesk.view_vp` | vp_internal, vp_external | read policies of council, reps, resolutions, tasks |
+| `vpdesk.write_external` | vp_external | writes on activities, council, partners, reps (see Found 4) |
+| `vpdesk.write_internal` | vp_internal | writes on meetings, resolutions |
+| `vpdesk.write_tasks` | vp_internal, vp_external | vp_tasks_write |
+| `vpdesk.delegate` | president | vp_deleg_write |
+| `vpdesk.decide` | president | the three "president decides" update policies |
+| `vpdesk.complete_task` | president, vp_internal, vp_external | `v2_deleg_done` (fixes Found 2; the other-VP check stays) |
+| `officers.manage_directory` | pio, secretary, vp_internal, vp_external, president | v2_officers write policies |
+| `reports.sails_monthly` | president, vp_internal | `v2_sails_monthly` |
+
+Plus the `v2_vp_guard` fix (Found 1): `r = 'mayor'` becomes `v2_is_president()`, messages say "President".
+Null-role hole closed: `v2_president_overview`, `v2_sails_monthly`, `v2_deleg_done`, `v2__directive_make`, `v2_template_save`, `v2_vp_guard`.
+Left alone: dir_read, memos_read (audience rule), `v2_directive_decide` (issuer or President).
+This module contains the broken workflow in Found 1 and 2, so I suggest doing it before Secretariat.
+
+## Module 5: Finance (largest; copy exactly, do not tidy)
+The Class Mayor does not record money (v61): the Class Treasurer does. Rules below keep that.
+| Capability | Holders (as today) | Replaces |
+|---|---|---|
+| `budget.manage` | treasurer, sails_president | budgets_all |
+| `budget_request.prepare` | treasurer | fbr insert/update/delete (status limits stay), `v2_fbr_submit` |
+| `budget_request.decide` | president | `v2_fbr_decide` (the "prepared by you" check stays) |
+| `budget_request.file` | secretary | `v2_fbr_file` |
+| `budget_request.release_cash` | treasurer | `v2_fbr_release` |
+| `budget_request.delete` | sails_president | `v2_fbr_delete` |
+| `liquidation.prepare` | treasurer | `v2_liq_submit` (Class Treasurer refused, as today) |
+| `liquidation.decide` | president | `v2_liq_decide` |
+| `liquidation.file` | secretary | `v2_liq_file` |
+| `liquidation.audit` | auditor | `v2_liq_audit` |
+| `liquidation.delete` | sails_president | `v2_liq_delete` |
+| `funds_request.view` | treasurer, auditor, secretary, vp_internal, sails_president | fund_requests_read |
+| `funds_request.answer` | treasurer | `v2_fund_answer` |
+| `funds_request.verify` | auditor | `v2_fund_verify` |
+| `funds_request.witness` | secretary, vp_internal | `v2_fund_witness` |
+| `funds.overview` | president, vp_internal, vp_external | `v2_funds_overview` |
+| `receipts.issue` | treasurer | `v2_entry_ack` |
+| `receipts.view_requests` | treasurer, auditor | record_requests_read (treasurer part) |
+| `receipts.answer_request` | treasurer | `v2_record_answer` (treasurer part) |
+| `classask.send` | mayor | `v2_class_ask` |
+| `classask.decide_funds` | treasurer, president | `v2_class_ask_decide` (funds kind) |
+| `classask.decide_other` | vp_internal, president | `v2_class_ask_decide` (other kinds) |
+| `classask.release` | treasurer, president | `v2_class_ask_release` |
+| `classask.view_all` | vp_internal, president | casks_read, caphotos_read, caphotos_ins (role parts; own-row and funds-kind rules stay) |
+| `classask.view_funds` | treasurer | casks_read, caphotos_read (funds kind) |
+| `classreport.write` | mayor | `v2_class_report_build` |
+| `classreport.review` | vp_internal, president | `v2_class_report_review`, creport_read (role part) |
+| `treq.ask` | class_treasurer | `v2_treq_ask` |
+| `treq.decide` | treasurer | `v2_treq_decide`, `v2_treq_revoke` |
+| `treq.view_all` | president, treasurer, auditor, vp_internal | treq_read (the class officer's own-section part stays) |
+| `batch.submit` | class_treasurer | `v2_batch_create` |
+| `batch.verify` | treasurer | `v2_batch_verify` |
+| `batch.countersign` | vp_internal | `v2_batch_sign` |
+| `batch.return` | treasurer, vp_internal | `v2_batch_return` |
+| `batch.view_all` | president, vp_internal, treasurer, auditor | batches_read (class officer part stays) |
+| `charges.record` | treasurer, class_treasurer | charges insert/update (limited by `v2__unit_ok`) |
+| `charges.delete` | mayor, treasurer, class_treasurer | charges_write_del |
+| `charges.waive` | mayor, vp_internal, vp_external | `v2_waive_charge` |
+| `charges.unwaive` | mayor | `v2_unwaive_charge` |
+| `promises.manage` | mayor, treasurer, class_treasurer | promises_all |
+| `entries.record` | class_treasurer | entries_insert |
+| `entries.update` | mayor, treasurer, class_treasurer | entries_update |
+| `entries.approve` | mayor | `v2_approve_entry` (second gate), `v2_entries_before` |
+| `collections.confirm` | treasurer | `v2_confirm_collections` |
+| `collections.handover` | class_treasurer | `v2_handover` |
+| `collections.view_unconfirmed` | mayor, class_treasurer, treasurer, auditor, president | `v2_unconfirmed` |
+| `finance.progress` | mayor, class_treasurer, treasurer, vp_internal, president | `v2_progress_figures` |
+| `finance.budget_vs_actual` | president, vp_internal, vp_external, treasurer, auditor, mayor, class_treasurer | `v2_budget_vs_actual` |
+| `month.close` | mayor | `v2_close_month`, `v2_close_period`, `v2_reopen_month` |
+| `month.verify` | auditor, vp_internal, vp_external, treasurer, class_treasurer, mayor | `v2_verify_month` |
+| `reminders.send` | mayor, vp_internal, vp_external, treasurer, class_treasurer, auditor | `v2_send_reminder`, `v2_reminder_roster`, `v2_reminder_status`, v2_reminders_read (role part) |
+| `procurement.view` | president, vp_internal, vp_external, secretary, treasurer | proc_read, procphotos_read, `v2_proc_figures` |
+| `procurement.post` | vp_internal | `v2_proc_post`, procphotos insert/delete |
+| `procurement.remove` | vp_internal, president | `v2_proc_delete` |
+| `settings.finance` | treasurer, sails_president | `v2_set_setting` (pay_note, expense_second_approval, auto_nudge) |
+
+Null-role hole closed: `v2_class_ask`, `_ask_release`, `v2_class_report_build`, `_review`, `v2_confirm_collections`, `v2_entry_ack`, `v2_handover`, `v2_liq_submit`, `v2_batch_return`, `v2_budget_vs_actual`, `v2_funds_overview`, `v2_progress_figures`, `v2_unconfirmed`, `v2_proc_delete`, `v2_proc_figures`, `v2_proc_post`, `v2_approve_entry`, `v2_statement`.
+Left alone: `v2_statement`'s "global or own section" logic, month-close arithmetic, the "a different officer must verify" rule, every row scope by section. Finance is last but one on purpose: each file will be tested with the same before/after money screens as the Treasurer and Class Treasurer see them.
+The month and charge rules give the Class Mayor class-level powers inside their own section (`v2__unit_ok`, `v2__act_unit`). I copy them; whether a Class Mayor should still close months is a question for the Class Treasurer / Auditor review you already have open.
+
+## Module 6: Profiles and roles (last)
+| Capability | Holders (as today) | Replaces |
+|---|---|---|
+| `accounts.manage` | sails_president | `v2_profile_role_guard`, `v2_delete_account`, profiles_mayor_upd/del |
+| `officers.link_any` | sails_president, vp_internal | `v2_link_officer` (the Class Mayor's own-section branch stays in the function) |
+| `deputy.manage` | sails_president | `v2_deputy_set`, `v2_deputy_revoke`, deputy_read |
+| `units.add_section` | sails_president, vp_internal | `v2_unit_add_section` |
+| `members.manage` | mayor, vp_internal, vp_external, secretary | members write policies (limited by `v2__unit_ok`) |
+| `members.pin_view` | mayor, vp_internal, vp_external, treasurer, class_treasurer, secretary, auditor, president | `v2_pin_members` |
+| `members.pin_reset` | mayor, treasurer, class_treasurer, sails_president | `v2_reset_member_pin` |
+| `signups.view` | mayor, vp_internal, vp_external, secretary, treasurer, class_treasurer, president | `v2_signup_status` |
+| `settings.write` | sails_president | settings write policies, `v2_set_setting` (require_login) |
+| `settings.duty` | vp_internal, vp_external, sails_president | `v2_set_setting` (duty keys) |
+| `settings.public_names` | secretary, pio, sails_president | `v2_set_setting` (public_names) |
+| `system.monitor` | vp_internal, vp_external, president | `v2_health`, `v2_login_stats`, `v2_security_overview`, `v2_watchdog_check`, `v2_backup_now`, `v2_guest_list`, `v2_officer_links`, `v2_review_officer_edit`, `v2_push_subscribe_staff` |
+| `system.secrets` | sails_president | `v2_rotate_hook_secret` |
+| `guest.manage` | sails_president | `v2_guest_create`, `v2_guest_revoke` |
+| `audit.view` | auditor, vp_internal, vp_external | audit_read |
+| `backup.view` | vp_internal, vp_external | backup log read |
+| `roles.log_view` | president | adminlog_read, rlog_read |
+| `help.log_view` | secretary, vp_internal, president | `v2_help_log_summary` |
+
+Left alone: who may read whose profile (profiles_read mixes role and own-section rules and was just reworked in v103; the SAILS-wide clause moves to `org.see_all`), tickets (their roles come from `v2_ticket_roles(category)`, a data table), staff-only helpers (`v2_org_overview`, `v2_log_export`, `v2_sql_audit`, `v2_push_test`), and the rule inside the role guard that a SAILS President role can be given only when none exists.
+Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
+
+## What I need from you
+1. Approve each module's list, or tell me what to rename, merge or leave out. I'd go in this order: **Council and VP desk** (it has the broken approval), Secretariat, Events and scans, Finance, Profiles and roles.
+2. Found 1 and 2: may I fix `v2_vp_guard` (President takes the "Mayor" place) and `v2_deleg_done` (President and the two VPs, no Class Mayor) as part of the Council and VP desk file? Both change what a role can do, so each needs your yes.
+3. Found 4: is the VP External / VP Internal write split on the VP tables intended?
