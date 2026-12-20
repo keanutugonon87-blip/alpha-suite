@@ -1,4 +1,4 @@
--- v106d: finish v106. DRAFT, NOT APPLIED.
+-- v106d: finish v106. APPLIED 21 Dec 2026 (owner approved).
 -- v106 changed the USING part of 11 policies to the capability layer but left their separate WITH CHECK (what a write may leave behind) on the old
 -- role lists. Found 21 Dec 2026 while reading the Secretariat policies. Nothing differs today (the old and new lists name the same accounts), but a later
 -- change to a role's capabilities would not have reached those writes. This moves the WITH CHECK onto the same capability as the USING part.
