@@ -1,4 +1,4 @@
--- v106c: every signed-in officer can register a phone for alerts. DRAFT, NOT APPLIED.
+-- v106c: every signed-in officer can register a phone for alerts. APPLIED 20 Dec 2026 (owner approved the same day).
 -- Found 20 Dec 2026 on the Class Mayor's account: "Alerts are on" on the phone, "the server has no record of it", turning alerts off and on did nothing,
 -- and the toast said "Only the Mayor or Vice Mayor can get sign-up alerts". v2_push_subscribe_staff only let the VPs and the President register a
 -- phone (an old check from when it was for sign-up alerts), so the Class Mayor, Secretary, Treasurer, Auditor, PIO, Marshals and General Marshal

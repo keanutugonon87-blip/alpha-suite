@@ -1,4 +1,4 @@
--- v106: Phase 2b, module 2 (Council and VP desk) moves onto the capability layer, and two old "Mayor" checks are fixed. DRAFT, NOT APPLIED.
+-- v106: Phase 2b, module 2 (Council and VP desk) moves onto the capability layer, and two old "Mayor" checks are fixed. APPLIED 20 Dec 2026 (owner approved the same day).
 -- Approved by the owner on 19 Dec 2026: the capability list in docs/PHASE2B_REMAINING_MODULES.md (module 4), the two fixes below, and
 -- keeping the VP External / VP Internal write split on the VP tables as it is.
 -- Intent: nobody gains or loses anything, EXCEPT these three changes, each approved:

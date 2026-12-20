@@ -190,3 +190,9 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 1. Approve each module's list, or tell me what to rename, merge or leave out. I'd go in this order: **Council and VP desk** (it has the broken approval), Secretariat, Events and scans, Finance, Profiles and roles.
 2. Found 1 and 2: may I fix `v2_vp_guard` (President takes the "Mayor" place) and `v2_deleg_done` (President and the two VPs, no Class Mayor) as part of the Council and VP desk file? Both change what a role can do, so each needs your yes.
 3. Found 4: is the VP External / VP Internal write split on the VP tables intended?
+
+## Status (updated 21 Dec 2026)
+- v106 (Council and VP desk capabilities, `v2_vp_guard` and `v2_deleg_done` fixes): APPLIED 20 Dec 2026. Live check: 30 capabilities, 71 role rows, 30 policies and 15 functions on `v2_can`; `v2_vp_guard` is the new version. Per-account check matches the rolled-back test.
+- v106c (any officer can register a phone for alerts and send a test): APPLIED 20 Dec 2026.
+- v106b (Class Mayor / VP review of officer profile changes): written, tested rolled back, NOT applied. Waiting for the owner's "Approve v106b".
+- Next, in the approved order: v107 Secretariat, v108 Events and scans, v109 Finance, v110 Profiles and roles.
