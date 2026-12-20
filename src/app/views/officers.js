@@ -17,13 +17,16 @@ const readProfile = f => ({ term: f.get('term') || '', bio: f.get('bio') || '', 
 export async function mountOfficers(el, ctx) {
   el.innerHTML = '<div class="skel"></div><div class="skel"></div>';
   const can = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'pio');
-  const boss = ctx.can('mayor', 'vp_internal', 'vp_external');
+  const boss = ctx.can('mayor', 'vp_internal', 'vp_external') || ctx.profile.real === 'sails_president';
+  const uid = ctx.profile.user_id;
+  /* nobody approves their own change: the Mayor's goes to the President or a Vice President, the other officers' go to the Mayor (v106b) */
+  const who = ctx.profile.role === 'mayor' ? 'the President or a Vice President' : 'the Mayor';
   async function draw() {
     const rows = await db(sb.from('v2_officers').select('*').order('sort_order'));
     let mine = null, pend = [];
     try { mine = await db(sb.rpc('v2_my_officer')); } catch { /* profile feature not installed yet */ }
-    if (boss) { try { pend = await db(sb.from('v2_officer_edits').select('*, v2_officers(full_name, position)').eq('status', 'pending').order('created_at')); } catch { /* ignore */ } }
-    const mineBox = mine && mine.officer ? `<div class="card pad"><b>My public profile</b><p class="muted" style="margin:4px 0 10px">${mine.pending ? 'Your changes are waiting for the Mayor’s approval.' : mine.last_note && mine.last_note.status === 'rejected' ? `Your last change was not approved${mine.last_note.note ? `: ${esc(mine.last_note.note)}` : '.'}` : 'Add your leadership roles, trainings and awards. The Mayor approves changes before students see them.'}</p>
+    if (boss) { try { pend = (await db(sb.from('v2_officer_edits').select('*, v2_officers(full_name, position)').eq('status', 'pending').order('created_at'))).filter(e => e.submitted_by !== uid); } catch { /* ignore */ } }
+    const mineBox = mine && mine.officer ? `<div class="card pad"><b>My public profile</b><p class="muted" style="margin:4px 0 10px">${mine.pending ? `Your changes are waiting for ${who} to approve.` : mine.last_note && mine.last_note.status === 'rejected' ? `Your last change was not approved${mine.last_note.note ? `: ${esc(mine.last_note.note)}` : '.'}` : `Add your leadership roles, trainings and awards. ${who[0].toUpperCase() + who.slice(1)} approves changes before students see them.`}</p>
       <button class="btn gold" id="mine">${mine.pending ? 'Edit my pending changes' : 'Update my profile'}</button></div>` : '';
     const pendBox = pend.length ? `<div class="card pad pendbox"><b>Profile changes to review (${pend.length})</b>${pend.map(e => `<div class="rq" style="margin-top:10px"><div><b>${esc(e.v2_officers?.full_name)}</b> <small class="muted">${esc(e.v2_officers?.position)}</small></div>
         <small class="muted">${e.data.term ? esc(e.data.term) + ' · ' : ''}${e.data.credentials ? esc(e.data.credentials.split('\n').filter(Boolean).length) + ' roles · ' : ''}${e.data.awards ? esc(e.data.awards.split('\n').filter(Boolean).length) + ' awards · ' : ''}${e.data.bio ? 'bio' : ''}${e.data.show_birthday ? ' · birthday shown' : ''}</small>
@@ -46,7 +49,7 @@ export async function mountOfficers(el, ctx) {
   function mineForm(mine) {
     const d = mine.pending ? mine.pending.data : mine.officer;
     modal(`<h3>My public profile</h3><p class="muted" style="margin-top:0">${esc(mine.officer.full_name)} · ${esc(mine.officer.position)}</p><form id="mf">${profileFields(d)}
-      <p class="muted" style="font-size:.85rem">Students see this only after the Mayor approves it.</p><div id="er" class="err"></div>
+      <p class="muted" style="font-size:.85rem">Students see this only after ${who} approves it.</p><div id="er" class="err"></div>
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" style="flex:1">Submit for approval</button><button type="button" class="btn ghost" id="cx">Cancel</button></div></form>`, (m, close) => {
       m.querySelector('#cx').onclick = close;
       m.querySelector('#mf').onsubmit = async e => { e.preventDefault(); try { await db(sb.rpc('v2_submit_officer_edit', { p_data: readProfile(new FormData(e.target)) })); toast('Sent to the Mayor for approval'); close(); draw(); } catch (x) { m.querySelector('#er').textContent = x.message; } }; });
