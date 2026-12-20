@@ -1,4 +1,4 @@
--- v106b: who reviews an officer's profile change. DRAFT, NOT APPLIED.
+-- v106b: who reviews an officer's profile change. APPLIED 21 Dec 2026 (owner approved).
 -- Found 20 Dec 2026 on the Class Mayor's account: the Officers page showed the Mayor his own pending change with an Approve button and said
 -- "waiting for the Mayor's approval", but v2_review_officer_edit only lets the VPs and the President review (since v79), and it refused with
 -- "Only the Mayor or Vice Mayor can review profile changes" (two retired role names).

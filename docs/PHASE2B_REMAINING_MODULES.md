@@ -194,5 +194,5 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 ## Status (updated 21 Dec 2026)
 - v106 (Council and VP desk capabilities, `v2_vp_guard` and `v2_deleg_done` fixes): APPLIED 20 Dec 2026. Live check: 30 capabilities, 71 role rows, 30 policies and 15 functions on `v2_can`; `v2_vp_guard` is the new version. Per-account check matches the rolled-back test.
 - v106c (any officer can register a phone for alerts and send a test): APPLIED 20 Dec 2026.
-- v106b (Class Mayor / VP review of officer profile changes): written, tested rolled back, NOT applied. Waiting for the owner's "Approve v106b".
+- v106b (Class Mayor / VP review of officer profile changes): APPLIED 21 Dec 2026. Live check: 31 capabilities, 4 role rows, new function and read policy in place.
 - Next, in the approved order: v107 Secretariat, v108 Events and scans, v109 Finance, v110 Profiles and roles.
