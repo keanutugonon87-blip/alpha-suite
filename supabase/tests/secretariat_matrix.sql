@@ -968,8 +968,42 @@ end $function$;
 select pg_temp.snap('after');
 select pg_temp.deputy_run('after_dep_vpi', 'vp_internal');
 select pg_temp.deputy_run('after_dep_gm', 'general_marshal');
+create temp table eqdef(cap text, old_rule text);
+insert into eqdef values
+  ($q$archive.read_drafts$q$, $q$coalesce(public.v2_role(),'') in ('secretary','vp_internal') or public.v2_is_president()$q$),
+  ($q$archive.write$q$, $q$public.v2_role() = 'secretary'$q$),
+  ($q$archive.review$q$, $q$public.v2_role() = 'vp_internal'$q$),
+  ($q$archive.decide$q$, $q$public.v2_is_president()$q$),
+  ($q$archive.appeal$q$, $q$public.v2_role() = 'class_secretary'$q$),
+  ($q$archive.answer_appeal$q$, $q$coalesce(public.v2_role(),'') in ('secretary','vp_internal') or public.v2_is_president()$q$),
+  ($q$records.edit$q$, $q$public.v2_has_role('vice_mayor','secretary')$q$),
+  ($q$records.manage$q$, $q$public.v2_has_role('secretary')$q$),
+  ($q$records.approve$q$, $q$coalesce(public.v2_role(),'') in ('vp_internal','vice_mayor')$q$),
+  ($q$records.classify$q$, $q$public.v2_has_role('auditor')$q$),
+  ($q$records.publish$q$, $q$public.v2_role() = 'pio'$q$),
+  ($q$records.read_confidential$q$, $q$public.v2_role() in ('secretary','auditor')$q$),
+  ($q$records.delete_approved$q$, $q$public.v2_is_president()$q$),
+  ($q$records.drive_view$q$, $q$public.v2_is_real_president() or public.v2_role() = 'secretary'$q$),
+  ($q$records.requests_view$q$, $q$public.v2_has_role('secretary','auditor')$q$),
+  ($q$records.answer_request$q$, $q$public.v2_role() = 'secretary' or public.v2_is_real_president()$q$),
+  ($q$folders.manage$q$, $q$public.v2_has_role('secretary') or public.v2_is_real_president()$q$),
+  ($q$trash.read$q$, $q$public.v2_has_role('secretary')$q$),
+  ($q$trash.manage$q$, $q$public.v2_has_role('secretary') or public.v2_is_president()$q$),
+  ($q$calendar.edit$q$, $q$public.v2_has_role('secretary') or public.v2_is_president()$q$),
+  ($q$calendar.decide$q$, $q$public.v2_is_president()$q$),
+  ($q$calendar.see_pending$q$, $q$public.v2_is_president() or public.v2_role() in ('vp_internal','vp_external','auditor')$q$),
+  ($q$calendar.conflicts$q$, $q$public.v2_is_president() or public.v2_role() in ('vp_internal','vp_external')$q$),
+  ($q$access.view$q$, $q$coalesce(public.v2_role(),'') in ('secretary','vp_internal') or public.v2_is_president()$q$),
+  ($q$access.decide_vp$q$, $q$public.v2_role() = 'vp_internal'$q$),
+  ($q$access.decide_president$q$, $q$public.v2_is_president()$q$),
+  ($q$desk.file_receipt$q$, $q$public.v2_role() = 'mayor'$q$),
+  ($q$desk.view_all$q$, $q$public.v2_is_president() or public.v2_role() in ('secretary','vp_internal')$q$),
+  ($q$announcements.manage$q$, $q$public.v2_has_role('pio','secretary','vice_mayor') or public.v2_is_president()$q$),
+  ($q$announcements.send$q$, $q$public.v2_role() = 'pio' or public.v2_is_real_president()$q$),
+  ($q$faq.manage$q$, $q$public.v2_has_role('secretary','vice_mayor') or public.v2_is_president()$q$),
+  ($q$discipline.decide_excuse$q$, $q$public.v2_has_role('mayor','vice_mayor')$q$);
 create function pg_temp.equiv(p_dep text) returns void language plpgsql as $f$
-declare a record; c record; jid uuid := (select user_id from acct where role = 'sails_president' and not temp limit 1); got boolean; want boolean; tag text := coalesce('deputy ' || p_dep || ': ', '');
+declare a record; d record; jid uuid := (select user_id from acct where role = 'sails_president' and not temp limit 1); got boolean; want boolean; tag text := coalesce('deputy ' || p_dep || ': ', '');
 begin
   if p_dep is not null then
     perform set_config('request.jwt.claim.sub', jid::text, true);
@@ -977,38 +1011,11 @@ begin
   end if;
   for a in select * from acct loop
     perform set_config('request.jwt.claim.sub', a.user_id::text, true);
-    got := coalesce(public.v2_can('archive.read_drafts'), false); execute 'select coalesce((coalesce(public.v2_role(),'''') in (''secretary'',''vp_internal'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'archive.read_drafts', got, want);
-    got := coalesce(public.v2_can('archive.write'), false); execute 'select coalesce((public.v2_role() = ''secretary''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'archive.write', got, want);
-    got := coalesce(public.v2_can('archive.review'), false); execute 'select coalesce((public.v2_role() = ''vp_internal''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'archive.review', got, want);
-    got := coalesce(public.v2_can('archive.decide'), false); execute 'select coalesce((public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'archive.decide', got, want);
-    got := coalesce(public.v2_can('archive.appeal'), false); execute 'select coalesce((public.v2_role() = ''class_secretary''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'archive.appeal', got, want);
-    got := coalesce(public.v2_can('archive.answer_appeal'), false); execute 'select coalesce((coalesce(public.v2_role(),'''') in (''secretary'',''vp_internal'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'archive.answer_appeal', got, want);
-    got := coalesce(public.v2_can('records.edit'), false); execute 'select coalesce((public.v2_has_role(''vice_mayor'',''secretary'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.edit', got, want);
-    got := coalesce(public.v2_can('records.manage'), false); execute 'select coalesce((public.v2_has_role(''secretary'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.manage', got, want);
-    got := coalesce(public.v2_can('records.approve'), false); execute 'select coalesce((coalesce(public.v2_role(),'''') in (''vp_internal'',''vice_mayor'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.approve', got, want);
-    got := coalesce(public.v2_can('records.classify'), false); execute 'select coalesce((public.v2_has_role(''auditor'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.classify', got, want);
-    got := coalesce(public.v2_can('records.publish'), false); execute 'select coalesce((public.v2_role() = ''pio''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.publish', got, want);
-    got := coalesce(public.v2_can('records.read_confidential'), false); execute 'select coalesce((public.v2_role() in (''secretary'',''auditor'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.read_confidential', got, want);
-    got := coalesce(public.v2_can('records.delete_approved'), false); execute 'select coalesce((public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.delete_approved', got, want);
-    got := coalesce(public.v2_can('records.drive_view'), false); execute 'select coalesce((public.v2_is_real_president() or public.v2_role() = ''secretary''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.drive_view', got, want);
-    got := coalesce(public.v2_can('records.requests_view'), false); execute 'select coalesce((public.v2_has_role(''secretary'',''auditor'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.requests_view', got, want);
-    got := coalesce(public.v2_can('records.answer_request'), false); execute 'select coalesce((public.v2_role() = ''secretary'' or public.v2_is_real_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'records.answer_request', got, want);
-    got := coalesce(public.v2_can('folders.manage'), false); execute 'select coalesce((public.v2_has_role(''secretary'') or public.v2_is_real_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'folders.manage', got, want);
-    got := coalesce(public.v2_can('trash.read'), false); execute 'select coalesce((public.v2_has_role(''secretary'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'trash.read', got, want);
-    got := coalesce(public.v2_can('trash.manage'), false); execute 'select coalesce((public.v2_has_role(''secretary'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'trash.manage', got, want);
-    got := coalesce(public.v2_can('calendar.edit'), false); execute 'select coalesce((public.v2_has_role(''secretary'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'calendar.edit', got, want);
-    got := coalesce(public.v2_can('calendar.decide'), false); execute 'select coalesce((public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'calendar.decide', got, want);
-    got := coalesce(public.v2_can('calendar.see_pending'), false); execute 'select coalesce((public.v2_is_president() or public.v2_role() in (''vp_internal'',''vp_external'',''auditor'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'calendar.see_pending', got, want);
-    got := coalesce(public.v2_can('calendar.conflicts'), false); execute 'select coalesce((public.v2_is_president() or public.v2_role() in (''vp_internal'',''vp_external'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'calendar.conflicts', got, want);
-    got := coalesce(public.v2_can('access.view'), false); execute 'select coalesce((coalesce(public.v2_role(),'''') in (''secretary'',''vp_internal'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'access.view', got, want);
-    got := coalesce(public.v2_can('access.decide_vp'), false); execute 'select coalesce((public.v2_role() = ''vp_internal''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'access.decide_vp', got, want);
-    got := coalesce(public.v2_can('access.decide_president'), false); execute 'select coalesce((public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'access.decide_president', got, want);
-    got := coalesce(public.v2_can('desk.file_receipt'), false); execute 'select coalesce((public.v2_role() = ''mayor''), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'desk.file_receipt', got, want);
-    got := coalesce(public.v2_can('desk.view_all'), false); execute 'select coalesce((public.v2_is_president() or public.v2_role() in (''secretary'',''vp_internal'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'desk.view_all', got, want);
-    got := coalesce(public.v2_can('announcements.manage'), false); execute 'select coalesce((public.v2_has_role(''pio'',''secretary'',''vice_mayor'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'announcements.manage', got, want);
-    got := coalesce(public.v2_can('announcements.send'), false); execute 'select coalesce((public.v2_role() = ''pio'' or public.v2_is_real_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'announcements.send', got, want);
-    got := coalesce(public.v2_can('faq.manage'), false); execute 'select coalesce((public.v2_has_role(''secretary'',''vice_mayor'') or public.v2_is_president()), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'faq.manage', got, want);
-    got := coalesce(public.v2_can('discipline.decide_excuse'), false); execute 'select coalesce((public.v2_has_role(''mayor'',''vice_mayor'')), false)' into want; insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', 'discipline.decide_excuse', got, want);
+    for d in select * from eqdef loop
+      got := coalesce(public.v2_can(d.cap), false);
+      execute 'select coalesce((' || d.old_rule || '), false)' into want;
+      insert into eqres values (tag || coalesce(a.role, 'no role') || ' (' || a.label || ')', d.cap, got, want);
+    end loop;
   end loop;
   if p_dep is not null then
     perform set_config('request.jwt.claim.sub', jid::text, true);
