@@ -106,13 +106,13 @@ export async function mountWatch(el, ctx) {
       });
     }
 
-    const gated = ['marshall', 'dept_marshal'].includes(r) && !(insp && insp.status === 'open');
+    const gated = !(insp && insp.status === 'open');   // Scan and Inspect work only while the SAILS General Marshal has an inspection open, for every role
     let body;
     if (tab === 'inspection') body = '<div id="inspHost"></div>';
     else if (tab === 'ledger') {
       const isAtt = v => { const s0 = std(v.standard_id); return !!s0 && (!!s0.kind || ATT.test(s0.title)); };
       const shown = viol.filter(v => (!q || (mname(v.member_id) + ' ' + (members.find(m => m.id === v.member_id)?.student_no || '')).toLowerCase().includes(q.toLowerCase())) && !isAtt(v)).slice().reverse();
-      body = `<div class="bar"><input id="q" placeholder="Search name or Student ID…" value="${esc(q)}" style="flex:1 1 100%">${canReport ? `<button class="btn gold" id="add">+ Report</button><button class="btn ghost" id="insp"${gated ? ' disabled' : ''}>${t('wInspect')}</button><button class="btn gold" id="qri"${gated ? ' disabled' : ''}>📷 Scan</button>` : ''}<button class="btn ghost" id="csv">Excel</button></div>
+      body = `<div class="bar"><input id="q" placeholder="Search name or Student ID…" value="${esc(q)}" style="flex:1 1 100%">${canReport ? `<button class="btn gold" id="add">+ Report</button><button class="btn ghost" id="insp"${gated ? ' aria-disabled="true"' : ''}>${t('wInspect')}</button><button class="btn gold" id="qri"${gated ? ' aria-disabled="true"' : ''}>📷 Scan</button>` : ''}<button class="btn ghost" id="csv">Excel</button></div>
         ${awaiting.length || open.length ? '<p class="swipe-hint">Tip: on a phone, swipe a row right to approve or resolve it.</p>' : ''}${groupedLedger(shown)}`;
     } else if (tab === 'standing') {
       const by = {}; open.forEach(v => by[v.member_id] = (by[v.member_id] || 0) + 1);
@@ -127,7 +127,7 @@ export async function mountWatch(el, ctx) {
         ${ctx.can('mayor','vp_internal','vp_external') ? `<div style="display:flex;gap:4px"><button class="btn ghost sm" data-es="${s.id}">Edit</button><button class="btn ghost sm" data-rs="${s.id}">Remove</button></div>` : ''}</div>`).join('')}</div>`;
     }
     const on = !!(insp && insp.status === 'open'), isGM = r === 'general_marshal';
-    const banner = `<div class="card pad" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 200px"><b>${on ? 'Inspection is open' : 'Inspection is closed'}</b><br><small class="muted">${on ? esc(insp.note) + ' · opened by ' + esc(insp.opened_by_name || '') + ' · ' + fmtDate(insp.opened_at) : insp ? 'Last closed ' + fmtDate(insp.closed_at) + (insp.closed_by_name ? ' by ' + esc(insp.closed_by_name) : '') : 'The SAILS General Marshal opens it.'}${gated ? ' Scanning starts when it opens.' : ''}</small></div>${isGM ? (on ? '<button class="btn danger" id="icl">Close inspection</button>' : '<button class="btn gold" id="iop">Open inspection</button>') : ''}</div>`;
+    const banner = `<div class="card pad" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 200px"><b>${on ? 'Inspection is open' : 'Inspection is closed'}</b><br><small class="muted">${on ? esc(insp.note) + ' · opened by ' + esc(insp.opened_by_name || '') + ' · ' + fmtDate(insp.opened_at) : insp ? 'Last closed ' + fmtDate(insp.closed_at) + (insp.closed_by_name ? ' by ' + esc(insp.closed_by_name) : '') : 'The SAILS General Marshal opens it.'}${gated && canReport ? ' Scan and Inspect start when it opens.' : ''}</small></div>${isGM ? (on ? '<button class="btn danger" id="icl">Close inspection</button>' : '<button class="btn gold" id="iop">Open inspection</button>') : ''}</div>`;
     el.innerHTML = `${banner}<div class="grid" style="margin-bottom:12px${tab === 'inspection' ? ';display:none' : ''}"><div class="stat gold"><small>${t('wOutstanding')}</small><b>${open.length}</b></div><div class="stat"><small>${t('wAwaiting')}</small><b>${awaiting.length}</b></div><div class="stat"><small>${t('wTotal')}</small><b>${viol.length}</b></div></div>
       <div class="bar"><button class="btn ${tab==='ledger'?'':'ghost'}" data-t="ledger">${t('wLedger')}</button><button class="btn ${tab==='standing'?'':'ghost'}" data-t="standing">${t('wStanding')}</button><button class="btn ${tab==='standards'?'':'ghost'}" data-t="standards">${t('wStandards')}</button><button class="btn ${tab==='inspection'?'':'ghost'}" data-t="inspection">Inspection</button></div>${body}`;
     if (tab === 'inspection') import('./inspection.js').then(m => m.mountInspection(el.querySelector('#inspHost'), ctx)).catch(() => {});
@@ -143,8 +143,12 @@ export async function mountWatch(el, ctx) {
       try { await db(sb.rpc('v2_inspection_close')); toast('Inspection closed. The SAILS President and the Class Mayors were notified.'); draw().catch(() => {}); } catch (e) { toast(e.message || 'Could not close', true); }
     });
     el.querySelector('#add')?.addEventListener('click', () => report(members, standards));
-    el.querySelector('#insp')?.addEventListener('click', () => inspect(members, standards));
-    el.querySelector('#qri')?.addEventListener('click', () => scanInspect(members, standards));
+    /* a closed inspection is explained, not silently ignored: Scan and Inspect wait for the SAILS General Marshal */
+    const closedNotice = () => modal(`<h3>Inspection is closed</h3><p class="muted">Scan and Inspect work only while the SAILS General Marshal has an inspection open.${isGM ? '' : ' Ask the General Marshal to open one, and you will be notified when it opens.'}</p>
+      ${isGM ? '<button class="btn gold" id="go" style="width:100%">Open inspection</button>' : ''}<button class="btn ghost" id="cx" style="width:100%;margin-top:8px">Close</button>`, (m, close) => {
+      m.querySelector('#cx').onclick = close; const g = m.querySelector('#go'); if (g) g.onclick = () => { close(); el.querySelector('#iop')?.click(); }; });
+    el.querySelector('#insp')?.addEventListener('click', () => gated ? closedNotice() : inspect(members, standards));
+    el.querySelector('#qri')?.addEventListener('click', () => gated ? closedNotice() : scanInspect(members, standards));
     el.querySelector('#csv')?.addEventListener('click', async () => {
       const counted2 = viol.filter(v => !['awaiting_approval', 'rejected'].includes(v.status));
       const byM = {}; counted2.forEach(v => { const o = byM[v.member_id] ||= { total: 0, open: 0 }; o.total++; if (v.status !== 'resolved') o.open++; });

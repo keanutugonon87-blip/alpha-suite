@@ -1,4 +1,4 @@
-import { FUNDS, fundLabel, sb, db, esc, peso, fmtDate, fmtDateTime, onSync, skeleton, modal, initials, dayLabel, share, toast, printHTML, letterhead, resizeImage, blobToDataUrl } from '../core.js';
+import { FUNDS, fundLabel, sb, db, esc, peso, fmtDate, fmtDateTime, onSync, skeleton, modal, initials, dayLabel, share, toast, resizeImage, blobToDataUrl } from '../core.js';
 import { filterDocs, years as docYears, KIND_LABEL } from '../archivefilter.js';
 import { CATEGORIES, LIMITS, catLabel as tkCat, studentStatusLabel, statusTone, handlerNames, studentCounts, checkNew, checkReply, notReady as ticketsNotReady } from '../tickets.js';
 import { t, getLang, setLang } from '../i18n.js';
@@ -55,7 +55,8 @@ async function remBox(rm, token) {
   else if (ps === 'denied') bar(t('alertDenied'));
 }
 
-/* A student's own statement of account (what they paid and what they still owe), printable as a PDF. */
+/* A student's own statement of account (what they paid and what they still owe), read on screen.
+   A printed copy is not self-service: the student sends a request and the SAILS Treasurer hands it out and keeps the record (20 Dec 2026). */
 async function statement(token) {
   let d;
   try { const { data, error } = await sb.rpc('v2_self_statement', { p_token: token }); if (error) throw error; d = data; }
@@ -66,25 +67,14 @@ async function statement(token) {
   modal(`<h3>${t('stmtTitle')}</h3><p class="muted" style="margin:0 0 8px">${esc(d.name)}${d.student_no && !/^PENDING/.test(d.student_no) ? ' · ' + esc(d.student_no) : ''}</p>
     <div class="grid"><div class="stat gold"><small>${t('stmtPaid')}</small><b>${peso(paid)}</b></div><div class="stat"><small>${t('stmtOwe')}</small><b>${peso(owe)}</b></div></div>
     <div class="card" style="margin-top:10px;max-height:44vh;overflow:auto">${rows}</div>${owing ? `<div class="card">${owing}</div>` : ''}
-    <div style="display:flex;gap:8px;margin-top:10px;align-items:center"><select id="sy" style="width:auto">${[0, 1, 2].map(i => { const y = new Date().getFullYear() - i; return `<option>${y}</option>`; }).join('')}</select><button class="btn ghost" id="sya">Yearly statement</button></div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="sp" style="flex:1">${t('stmtPrint')}</button><button class="btn ghost" id="sc">${t('stmtClose')}</button></div>`,
+    <p class="muted" style="font-size:.85rem;margin:10px 0 0">${Lx('Need a printed copy? Send a request. The SAILS Treasurer prepares it and keeps a record of who asked.', 'Kinahanglan og giimprenta nga kopya? Magpadala og hangyo. Ang SAILS Treasurer maghimo niini ug magtala kung kinsa ang nangayo.')}</p>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="sp" style="flex:1">${Lx('Request a hard copy', 'Mangayo og giimprenta nga kopya')}</button><button class="btn ghost" id="sc">${t('stmtClose')}</button></div>`,
     (m, close) => {
       m.querySelector('#sc').onclick = close;
-      m.querySelector('#sya').onclick = async () => {
-        try {
-          const { data: y, error } = await sb.rpc('v2_self_year', { p_token: token, p_year: +m.querySelector('#sy').value }); if (error) throw error;
-          const cats = Object.entries(y.by_category || {}), total = cats.reduce((a, [, v]) => a + +v, 0);
-          printHTML('Yearly statement - ' + y.name, `${letterhead('Yearly statement of contributions ' + y.year, y.name + ' · PIT-COMED · Batch 28')}<div class="sum"><div>Paid in ${y.year}<b>${peso(total)}</b></div></div>
-            <h2>By category</h2><table><thead><tr><th>Category</th><th class="r">Amount</th></tr></thead><tbody>${cats.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="r">${peso(v)}</td></tr>`).join('') || '<tr><td colspan="2">No payments this year</td></tr>'}</tbody></table>
-            <h2>Payments</h2><table><thead><tr><th>Date</th><th>For</th><th>Receipt no.</th><th class="r">Amount</th></tr></thead><tbody>${(y.payments || []).map(p => `<tr><td>${fmtDate(p.at)}</td><td>${esc(p.for)}</td><td>${esc(p.receipt_no || '')}</td><td class="r">${peso(p.amount)}</td></tr>`).join('')}</tbody></table>`);
-        } catch (e) { toast(/function|schema cache/i.test(e.message) ? 'The yearly statement is not switched on yet. Ask the Mayor.' : e.message, true); }
-      };
-      m.querySelector('#sp').onclick = () => {
-        const tbl = `<table><thead><tr><th>Date</th><th>For</th><th>Receipt no.</th><th>Verify code</th><th class="r">Amount</th></tr></thead><tbody>${d.payments.map(p => `<tr><td>${fmtDate(p.at)}</td><td>${esc(p.for)}${p.fund ? ' · ' + esc(fundLabel(p.fund)) : ''}</td><td>${esc(p.receipt_no || '—')}${p.status === 'pending' ? ' (awaiting approval)' : ''}</td><td>${esc(p.code || '—')}</td><td class="r">${peso(p.amount)}</td></tr>`).join('') || '<tr><td colspan="5">No payments yet</td></tr>'}</tbody></table>`;
-        const ow = d.balances.filter(b => +b.owed > 0 && !b.closed);
-        printHTML('Statement - ' + d.name, `${letterhead('Statement of account', d.name + ' · PIT-COMED · Batch 28')}<div class="sum"><div>Payments made<b>${peso(paid)}</b></div><div>Still owed<b>${peso(owe)}</b></div></div>
-          <h2>Payments</h2>${tbl}${ow.length ? `<h2>Still owed</h2><table><thead><tr><th>Charge</th><th class="r">Paid</th><th class="r">Due</th><th class="r">Owed</th></tr></thead><tbody>${ow.map(b => `<tr><td>${esc(b.charge)}</td><td class="r">${peso(b.paid)}</td><td class="r">${peso(b.due)}</td><td class="r">${peso(b.owed)}</td></tr>`).join('')}</tbody></table>` : '<p>✓ All charges are paid up.</p>'}
-          <p style="font-size:11px;color:#58708a">Receipts can be checked at ${esc(location.origin + location.pathname)}#/receipt/&lt;code&gt;. Printed ${new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}.</p>`);
+      m.querySelector('#sp').onclick = async e => {
+        e.target.disabled = true;
+        try { await db(sb.rpc('v2_record_request', { p_title: 'Hard copy: statement of account', p_note: null, p_token: token, p_to: 'treasurer' })); close(); toast(Lx('Request sent to the SAILS Treasurer. You will see the answer under My requests.', 'Napadala na ang hangyo sa SAILS Treasurer. Makita nimo ang tubag sa My requests.')); }
+        catch (x) { e.target.disabled = false; toast(/open requests/i.test(x.message || '') ? Lx('You already have open requests for the Treasurer. Wait for the answer first.', 'Naa kay bukas pa nga hangyo sa Treasurer. Hulat sa tubag una.') : /function|schema cache|does not exist/i.test(x.message || '') ? t('requestNotReady') : x.message, true); }
       };
     });
 }
