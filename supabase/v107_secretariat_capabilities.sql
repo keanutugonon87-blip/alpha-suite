@@ -1,5 +1,5 @@
 -- v107: Phase 2b, module 2 (Secretariat: archive, records, folders, trash, calendar, access requests, desk receipts, announcements, FAQ) moves onto
--- the capability layer, plus the module-1 leftover v2_excuse_guard. DRAFT, NOT APPLIED. Written 21 Dec 2026 from the live definitions.
+-- the capability layer, plus the module-1 leftover v2_excuse_guard. APPLIED 21 Dec 2026 (owner approved). Written 21 Dec 2026 from the live definitions.
 -- The capability list is the one in docs/PHASE2B_REMAINING_MODULES.md (module 2) that the owner approved on 19 Dec 2026.
 -- Intent: nobody gains or loses anything, EXCEPT:
 --   1. Fourteen functions that skipped their check for an account whose role resolves to nothing (a student-linked account idle over 30 days, or a signed-in

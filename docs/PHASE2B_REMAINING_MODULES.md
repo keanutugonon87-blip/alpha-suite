@@ -200,3 +200,8 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 ## Draft status, 21 Dec 2026 (rolled-back tests run, nothing applied)
 - v106d (finish the WITH CHECK clauses that v106 left on the old role lists): 90 comparisons (15 accounts x 6 checks), 0 differences.
 - v107 (Secretariat on capabilities, 32 capabilities, 64 role rows, 13 policies, 35 functions): equivalence 1,440 comparisons (32 capabilities x 15 accounts, plain and with a VP Internal or the General Marshal as deputy), 0 differences from the old rules. Before/after 2,205 comparisons, 90 differences: all are the account with no role and the stale PIO account on 15 probes (14 functions; v2_record_answer is probed for both a Secretary and a Treasurer request), x 3 phases, now blocked. Reads on 10 tables and 5 write probes: 0 differences.
+
+## Status (updated 21 Dec 2026, later)
+- v106d and v107 APPLIED 21 Dec 2026. Live check after v107: 63 capabilities, 139 role rows, 35 functions and 13 policies on `v2_can`, 0 temporary test accounts left.
+- Next in the approved order: v108 Events and scans, v109 Finance (the SAILS Treasurer clauses of `record_requests_read` and `v2_record_answer` move here), v110 Profiles and roles.
+- Still open for the owner: should the President be able to read the trash (today only the Secretary can, though the President can restore and remove)?
