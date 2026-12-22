@@ -67,7 +67,7 @@ Left alone: reads for "any signed-in staff" (`v2_is_staff()`), own-row rules, `v
 | `scans.resolve_token` | mayor, vp_internal, vp_external, secretary, treasurer, class_treasurer, marshall, dept_marshal, general_marshal | `v2_resolve_token` coarse gate (Class Treasurer still needs a Treasurer grant; inspection and block checks stay) |
 | `scans.member_token` | sails_president, vp_internal, vp_external, secretary | `v2_member_token` |
 
-Left alone: events_read and escans_read hide events from the Secretary until the report is sent and from class officers until the scanners are set; that is a row condition, not a role list. Null-role hole closed: `v2_resolve_token`.
+Left alone: events_read and escans_read hide events from the Secretary until the report is sent and from class officers until the scanners are set; that is a row condition, not a role list. (Correction, 22 Dec 2026: the earlier note of a null-role hole in `v2_resolve_token` was wrong. Its gate and the other five functions already refused an account with no role, so module 3 is a like-for-like move.)
 
 ## Module 4: Council and VP desk
 | Capability | Holders (as today) | Replaces |
@@ -205,3 +205,8 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - v106d and v107 APPLIED 21 Dec 2026. Live check after v107: 63 capabilities, 139 role rows, 35 functions and 13 policies on `v2_can`, 0 temporary test accounts left.
 - Next in the approved order: v108 Events and scans, v109 Finance (the SAILS Treasurer clauses of `record_requests_read` and `v2_record_answer` move here), v110 Profiles and roles.
 - Still open for the owner: should the President be able to read the trash (today only the Secretary can, though the President can restore and remove)?
+
+## Draft status, 22 Dec 2026 (v108 Events and scans; rolled-back test run, nothing applied)
+- v108 (8 capabilities, 26 role rows, 7 policies, 6 functions, plus the President reading the trash, approved by the owner on 21 Dec): equivalence 405 comparisons (9 capabilities x 15 accounts, plain and with a VP Internal or the General Marshal as deputy), 0 differences from the old rules (trash.read is compared with the new rule). Before/after 810 comparisons (18 probes x 15 accounts x 3 phases), 5 differences, all the intended one: the SAILS President, and an active deputy, now see the trash rows (0 -> 1). Functions, event and scan reads and writes: 0 differences. No account with no role gained or lost anything here (nothing to close in this module).
+- Test: `supabase/tests/events_scans_matrix.sql`. Left after the run: 0 temporary accounts, live data untouched.
+

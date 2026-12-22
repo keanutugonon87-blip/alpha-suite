@@ -39,7 +39,7 @@ begin
     i := i + 1;
     begin insert into public.v2_event_scans(event_id, member_id, kind, scanned_by) values (e1, (select id from public.v2_members where status = 'active' order by id offset (i % 5) limit 1), case when i % 2 = 0 then 'in' else 'out' end, a.user_id); nsc := nsc + 1; exception when others then raise notice 'seed scan failed: %', sqlerrm; end;
   end loop;
-  begin insert into public.v2_trash(source, source_id, title, snapshot) values ('zz', gen_random_uuid(), 'zz seed', '{}'::jsonb); ntr := ntr + 1; exception when others then raise notice 'seed trash failed: %', sqlerrm; end;
+  begin insert into public.v2_trash(source, source_id, title, snapshot) values ('coa', gen_random_uuid(), 'zz seed', '{}'::jsonb); ntr := ntr + 1; exception when others then raise notice 'seed trash failed: %', sqlerrm; end;
   insert into seedinfo values (e1, e2, un, mid, nev, nsc, ntr);
 end $s$;
 
