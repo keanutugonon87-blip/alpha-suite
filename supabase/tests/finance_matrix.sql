@@ -31,8 +31,8 @@ begin
   delete from public.v2_profiles where user_id = uid;
   insert into acct values (uid, null, 'ZZ no role', true);
   select id, unit_id into mid, un from public.v2_members where status = 'active' limit 1;
-  begin insert into public.v2_class_asks(id, kind, title) values (af, 'funds', 'zz seed funds'); na := na + 1; exception when others then raise notice 'seed ask funds failed: %', sqlerrm; end;
-  begin insert into public.v2_class_asks(id, kind, title) values (ao, 'other', 'zz seed other'); na := na + 1; exception when others then raise notice 'seed ask other failed: %', sqlerrm; end;
+  begin insert into public.v2_class_asks(id, from_id, kind, title) values (af, gen_random_uuid(), 'funds', 'zz seed funds'); na := na + 1; exception when others then raise notice 'seed ask funds failed: %', sqlerrm; end;
+  begin insert into public.v2_class_asks(id, from_id, kind, title) values (ao, gen_random_uuid(), 'other', 'zz seed other'); na := na + 1; exception when others then raise notice 'seed ask other failed: %', sqlerrm; end;
   begin insert into public.v2_fund_requests(id, member_id, requester_name, title) values (fr, mid, 'zz', 'zz seed'); nf := nf + 1; exception when others then raise notice 'seed fund request failed: %', sqlerrm; end;
   begin insert into public.v2_record_requests(member_id, requester_name, title, to_role) values (mid, 'zz', 'zz treasurer request', 'treasurer'); exception when others then raise notice 'seed treasurer request failed: %', sqlerrm; end;
   insert into seedinfo values (af, ao, fr, un, na, nf);
