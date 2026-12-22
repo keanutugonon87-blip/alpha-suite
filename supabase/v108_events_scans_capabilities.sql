@@ -1,5 +1,5 @@
 -- v108: Phase 2b, module 3 (Events and scans: events, scanner orders, attendance compile/report/notify, QR scans, QR tokens) moves onto the capability layer.
--- DRAFT, NOT APPLIED. Written 21 Dec 2026 from the live definitions. The capability list is the one in docs/PHASE2B_REMAINING_MODULES.md (module 3) that the
+-- APPLIED 22 Dec 2026 (owner approved). Written 21 Dec 2026 from the live definitions. The capability list is the one in docs/PHASE2B_REMAINING_MODULES.md (module 3) that the
 -- owner approved on 19 Dec 2026.
 -- Intent: nobody gains or loses anything in the events and scans module. The live check found NO null-role hole here (the old gates already refused an
 -- account with no role: v2_has_role and the coalesce/is-distinct-from forms are null-safe), so this module is a pure like-for-like move. The earlier note in

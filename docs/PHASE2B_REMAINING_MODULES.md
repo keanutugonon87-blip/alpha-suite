@@ -210,3 +210,7 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - v108 (8 capabilities, 26 role rows, 7 policies, 6 functions, plus the President reading the trash, approved by the owner on 21 Dec): equivalence 405 comparisons (9 capabilities x 15 accounts, plain and with a VP Internal or the General Marshal as deputy), 0 differences from the old rules (trash.read is compared with the new rule). Before/after 810 comparisons (18 probes x 15 accounts x 3 phases), 5 differences, all the intended one: the SAILS President, and an active deputy, now see the trash rows (0 -> 1). Functions, event and scan reads and writes: 0 differences. No account with no role gained or lost anything here (nothing to close in this module).
 - Test: `supabase/tests/events_scans_matrix.sql`. Left after the run: 0 temporary accounts, live data untouched.
 
+## Status (updated 22 Dec 2026)
+- v108 APPLIED 22 Dec 2026. Live check: 71 capabilities, 166 role rows (8 new capabilities, 26 new role rows, plus President on trash.read), 7 policies and 6 functions on `v2_can`, 0 temporary test accounts left.
+- Next in the approved order: v109 Finance (the SAILS Treasurer clauses of `record_requests_read` and `v2_record_answer` move here), v110 Profiles and roles, then the final cleanup of the retired `vice_mayor` and `sails` literals.
+
