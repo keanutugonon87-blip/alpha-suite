@@ -1,6 +1,6 @@
 -- v109: Phase 2b, module 5 (Finance: budgets, budget requests, liquidation, fund transparency, receipts, class requests and reports, permission requests,
 -- cash batches, charges, promises, entries and approvals, collections, month close, reminders, procurement, finance settings, statements) moves onto the
--- capability layer. DRAFT, NOT APPLIED. Written 22 Dec 2026 from the live definitions. The capability list is the one in docs/PHASE2B_REMAINING_MODULES.md
+-- capability layer. APPLIED 22 Dec 2026 (owner approved "Approve v109"). Written 22 Dec 2026 from the live definitions. The capability list is the one in docs/PHASE2B_REMAINING_MODULES.md
 -- (module 5) that the owner approved on 19 Dec 2026, plus THREE additions the plan did not list (marked below), because the live code has a check the plan table
 -- missed:
 --   entries.second_approve   (mayor, vp_internal, vp_external, secretary, treasurer)  the FIRST gate of v2_approve_entry (who may open the approval step at all)
