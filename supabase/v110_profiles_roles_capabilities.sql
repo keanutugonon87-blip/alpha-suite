@@ -15,7 +15,7 @@
 --   row scope (v2__unit_ok), and the duty list's own role names (they are data: 'vice_mayor', 'sails' stay for the final cleanup).
 -- HOW THE FUNCTIONS ARE CHANGED: same method as v109 (each live function is read and ONE permission line is replaced; the old text must be found the
 -- stated number of times or the whole migration stops). Error messages are kept word for word.
--- Check: supabase/tests/profiles_roles_matrix.sql (backup and secret rotation are not probed live: their capabilities are compared with the old rules,
+-- Check: supabase/tests/profiles_roles_matrix_a.sql and _b.sql (backup and secret rotation are not probed live: their capabilities are compared with the old rules,
 -- and patchfn proves the old line was there).
 
 insert into public.v2_capabilities(code, module, label, note) values

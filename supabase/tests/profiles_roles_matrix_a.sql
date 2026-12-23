@@ -1,5 +1,6 @@
--- Rolled-back test for v110 (nothing is saved: the script ends with an exception). Paste into execute_sql as one query.
--- Prints: capability equivalence against the old rules, then before/after differences for functions, reads and writes.
+-- v110 rolled-back test, half A: functions and capability equivalence. Nothing is saved (the script ends with an exception). Paste into execute_sql as one query.
+-- Result 23 Dec 2026: EQUIVALENCE 855 comparisons, 0 differ; functions BEFORE->AFTER 1395 comparisons, 24 differ (all passed->blocked for the no-role account and the idle PIO).
+-- Split from one script because a single run took over 2 minutes (the v2_audit read costs about 2 s per probe) and the gateway returns Bad Gateway after about 2 minutes.
 begin;
 create temp table acct(user_id uuid, role text, label text, temp boolean);
 create temp table res(phase text, user_id uuid, probe text, outcome text);
@@ -104,16 +105,6 @@ begin
     insert into res values (p, a.user_id, 'fn: duty save (stops at officer post)', pg_temp.try($q$select public.v2_duty_save(null, 'zz', 'zz', null, 'daily', null, null, null, true)$q$));
     insert into res values (p, a.user_id, 'fn: duty remind now (stops at unknown reminder)', pg_temp.try($q$select public.v2_duty_remind_now('zz')$q$));
     insert into res values (p, a.user_id, 'val: deputy status (value)', pg_temp.val($q$select public.v2_deputy_status()::text$q$));
-    insert into res values (p, a.user_id, 'write: profiles update other', pg_temp.wprobe($q$update public.v2_profiles set full_name = full_name where user_id <> auth.uid()$q$));
-    insert into res values (p, a.user_id, 'write: profiles update own', pg_temp.wprobe($q$update public.v2_profiles set full_name = full_name where user_id = auth.uid()$q$));
-    insert into res values (p, a.user_id, 'write: profiles delete one other', pg_temp.wprobe($q$delete from public.v2_profiles where user_id = (select user_id from public.v2_profiles where user_id <> auth.uid() order by user_id limit 1)$q$));
-    insert into res values (p, a.user_id, 'write: members insert', pg_temp.wprobe(format($q$insert into public.v2_members(student_no, full_name, unit_id) values ('zz-110', 'zz', %L)$q$, si.unit)));
-    insert into res values (p, a.user_id, 'write: members update', pg_temp.wprobe(format($q$update public.v2_members set full_name = full_name where id = %L$q$, si.mid)));
-    insert into res values (p, a.user_id, 'write: members delete', pg_temp.wprobe(format($q$delete from public.v2_members where id = %L$q$, si.mid)));
-    insert into res values (p, a.user_id, 'write: settings insert', pg_temp.wprobe($q$insert into public.v2_settings(key, value) values ('zz-test', 'zz')$q$));
-    insert into res values (p, a.user_id, 'write: settings update', pg_temp.wprobe($q$update public.v2_settings set value = value where true$q$));
-    insert into res values (p, a.user_id, 'write: settings delete', pg_temp.wprobe($q$delete from public.v2_settings where true$q$));
-    for t in select unnest(array['v2_profiles', 'v2_members', 'v2_settings', 'v2_audit', 'v2_backup_log', 'v2_admin_log', 'v2_role_log', 'v2_deputy']) loop insert into res values (p, a.user_id, 'read: ' || t, pg_temp.rd(t)); end loop;
   end loop;
   perform set_config('request.jwt.claim.sub', '', true);
 end $f$;
