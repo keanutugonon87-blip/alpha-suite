@@ -235,3 +235,10 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
   - Half B (policy writes and reads): 726 comparisons, 14 differ. All 14 are row counts on `v2_deputy` and `v2_admin_log` that grew because the test itself names and ends deputies between phases (the counts differ by exactly the rows the test added). No write outcome differs; no other table read differs.
 - v110 APPLIED 23 Dec 2026 (owner approved "Approve V110" after the two-half rolled-back test). Live check: 148 capabilities, 344 role rows (19 new capabilities, 51 new role rows), all 13 policies and all 29 functions now call `v2_can`, 0 temporary test accounts. Backup start and secret rotation were checked only by capability equivalence and the patch check, not probed live.
 - Next: the final cleanup of the retired `vice_mayor` and `sails` literals (including `sails` in `v2_event_order`'s scanner list, the duty list role names, `v2_event_scan_del_guard`, `v2_my_scan_ok`, and error messages that name retired roles).
+
+## Draft status, 23 Dec 2026 (v111 final cleanup of the retired role names; drafted, nothing applied)
+- Files: `supabase/v111_retire_retired_roles.sql`, `supabase/tests/retire_literals_matrix.sql`.
+- Owner answers: both VPs are SAILS officers and join the duty roster; the undone-duties alert goes to both VPs only; the two old duty rows on retired roles are switched off (kept).
+- Rolled-back test: 315 comparisons, 9 differ, all the intended duty roster change (VPs added) for the President and both VPs. Storage gates and rows, profile rows and event rows identical for everyone. `v2__duty_notify` is checked by its patch only (running it would send real alerts).
+- Still in the app code (not the database): `sails` and `vice_mayor` in some role lists in `src/app` (the `sails` fund key in `core.js` and `desk.js` is NOT a role and stays).
+
