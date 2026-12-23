@@ -224,3 +224,10 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 ## Status (updated 22 Dec 2026, later)
 - v109 APPLIED 22 Dec 2026 (owner approved "Approve v109" after the first full rolled-back test; the re-run with the fixed class-request seed had not completed because the connector prompt went unanswered, so the `v2_class_ask_decide` gate was verified only by capability equivalence and by checking the live definition). Live check: 129 capabilities, 293 role rows (58 new capabilities, 127 new role rows), 23 policies and 49 functions on `v2_can`, 0 temporary test accounts left. `v2_set_setting` still holds its other settings branches (President / VP / Secretary-PIO) on purpose.
 - Next in the approved order: v110 Profiles and roles, then the final cleanup of the retired `vice_mayor` and `sails` literals.
+
+## Draft status, 23 Dec 2026 (v110 Profiles and roles; drafted, nothing applied)
+- v110: 19 capabilities (the 18 in the approved plan table plus `duty.manage`), 51 role rows, 13 policies, 29 functions patched in place (33 patches). Files: `supabase/v110_profiles_roles_capabilities.sql`, `supabase/tests/profiles_roles_matrix.sql`.
+- The live gates match the plan table for all 18. Two items in the plan's list are NOT moved: `v2_push_subscribe_staff` (it lets any approved officer subscribe to alerts, so putting it under `system.monitor` would have taken that away from the other officers) and `v2_review_officer_edit` (already on `v2_can('officers.review_profile')`).
+- `duty.manage` is new: `v2_duty_delete`, `v2_duty_save`, `v2_duty_remind_now` allow only the real President today. The three duty read functions use `settings.duty` (a VP or the real President, same people).
+- Null-role holes closed: `v2_set_setting` (public_names), `v2_unit_add_section`, `v2_link_officer`, `v2_unlink_officer` (the last two also let a no-role account link or unlink any officer). Not probed live (rolled-back test still pending): `v2_backup_now` and `v2_rotate_hook_secret`.
+- The rolled-back test has not completed yet: the connector's confirmation prompt went unanswered (120 s) on 23 Dec.
