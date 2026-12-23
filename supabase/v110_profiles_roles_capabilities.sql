@@ -1,6 +1,6 @@
 -- v110: Phase 2b, module 6 (Profiles and roles: accounts and roles, officer links, deputy, sections, student records and PINs, sign-up status, settings,
 -- system monitor, secrets, guest codes, audit and backup logs, role logs, help-desk summary, duty list) moves onto the capability layer.
--- DRAFT, NOT APPLIED. Written 23 Dec 2026 from the live definitions. The list is the one in docs/PHASE2B_REMAINING_MODULES.md (module 6) that the owner
+-- APPLIED 23 Dec 2026 (owner approved "Approve V110" after the rolled-back test in two halves). Written 23 Dec 2026 from the live definitions. The list is the one in docs/PHASE2B_REMAINING_MODULES.md (module 6) that the owner
 -- approved on 19 Dec 2026, plus ONE addition the plan did not list: duty.manage (sails_president) for the three duty-list functions that only the real
 -- President may use (v2_duty_delete, v2_duty_save, v2_duty_remind_now). The three duty read functions (v2_duty_overview, v2_duty_settings,
 -- v2_duty_templates_list: a VP or the real President) use settings.duty, whose holders are exactly the same people.
