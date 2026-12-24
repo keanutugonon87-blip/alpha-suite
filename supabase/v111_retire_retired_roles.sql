@@ -1,5 +1,5 @@
 -- v111: Phase 2b, final cleanup of the retired `vice_mayor` and `sails` role names.
--- DRAFT, NOT APPLIED. Written 23 Dec 2026 from the live definitions. Owner answers 23 Dec 2026: both VPs are SAILS officers, so they join the duty roster;
+-- APPLIED 23 Dec 2026 (owner approved "Approve V111" after the rolled-back test). Written 23 Dec 2026 from the live definitions. Owner answers 23 Dec 2026: both VPs are SAILS officers, so they join the duty roster;
 -- the "N officers have duties undone" alert goes to both VPs only (no longer to the Class Mayor); the two old duty rows on retired roles are switched off, not deleted.
 -- 1. Duty: v2__duty_notify, v2_duty_overview, v2_duty_save use the roster mayor, vp_internal, vp_external, secretary, treasurer, auditor, marshall, pio.
 --    CHANGE FOR PEOPLE: both VPs now appear in the duty overview and get their daily duty alerts; the undone-duties summary goes to the VPs.

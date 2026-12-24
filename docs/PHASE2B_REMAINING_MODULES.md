@@ -236,9 +236,11 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - v110 APPLIED 23 Dec 2026 (owner approved "Approve V110" after the two-half rolled-back test). Live check: 148 capabilities, 344 role rows (19 new capabilities, 51 new role rows), all 13 policies and all 29 functions now call `v2_can`, 0 temporary test accounts. Backup start and secret rotation were checked only by capability equivalence and the patch check, not probed live.
 - Next: the final cleanup of the retired `vice_mayor` and `sails` literals (including `sails` in `v2_event_order`'s scanner list, the duty list role names, `v2_event_scan_del_guard`, `v2_my_scan_ok`, and error messages that name retired roles).
 
-## Draft status, 23 Dec 2026 (v111 final cleanup of the retired role names; drafted, nothing applied)
+## Status, 23 Dec 2026 (v111 final cleanup of the retired role names; APPLIED)
 - Files: `supabase/v111_retire_retired_roles.sql`, `supabase/tests/retire_literals_matrix.sql`.
 - Owner answers: both VPs are SAILS officers and join the duty roster; the undone-duties alert goes to both VPs only; the two old duty rows on retired roles are switched off (kept).
 - Rolled-back test: 315 comparisons, 9 differ, all the intended duty roster change (VPs added) for the President and both VPs. Storage gates and rows, profile rows and event rows identical for everyone. `v2__duty_notify` is checked by its patch only (running it would send real alerts).
 - Still in the app code (not the database): `sails` and `vice_mayor` in some role lists in `src/app` (the `sails` fund key in `core.js` and `desk.js` is NOT a role and stays).
+- v111 APPLIED 23 Dec 2026 (owner approved "Approve V111"). Live check: 148 capabilities, 344 role rows (unchanged, v111 adds none), 0 temp accounts, 0 active duty rows on retired roles (the 2 old rows kept, switched off), the word `vice_mayor` remains only in `v2_schema_marks` on purpose, 0 policies with a retired name, `v2_has_role` no longer has the Vice Mayor alias.
+- Phase 2b (database side) is complete: v106 to v111. Next: the app code in `src/app` (role lists that still name `sails` or `vice_mayor`), then push when the owner says "push".
 
