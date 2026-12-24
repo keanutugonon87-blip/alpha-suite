@@ -243,4 +243,4 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - Still in the app code (not the database): `sails` and `vice_mayor` in some role lists in `src/app` (the `sails` fund key in `core.js` and `desk.js` is NOT a role and stays).
 - v111 APPLIED 23 Dec 2026 (owner approved "Approve V111"). Live check: 148 capabilities, 344 role rows (unchanged, v111 adds none), 0 temp accounts, 0 active duty rows on retired roles (the 2 old rows kept, switched off), the word `vice_mayor` remains only in `v2_schema_marks` on purpose, 0 policies with a retired name, `v2_has_role` no longer has the Vice Mayor alias.
 - Phase 2b (database side) is complete: v106 to v111. Next: the app code in `src/app` (role lists that still name `sails` or `vice_mayor`), then push when the owner says "push".
-
+- App code 24 Dec 2026: the retired `sails` role was removed from 22 role lists in `src/app` (staff tabs, roles matrix, watch, attendance, follow-up). No account holds it, so nothing changes on screen. The `sails` fund key is not a role and stays. Build and 108 tests pass. Not yet on the live site (needs the owner's "push").
