@@ -16,7 +16,7 @@ const STATUS = { awaiting_approval:['awaiting approval','warn'], pending:['pendi
 
 export async function mountWatch(el, ctx) {
   const r = ctx.profile.role, name = ctx.profile.full_name;
-  const canReport = ctx.can('mayor','vp_internal','vp_external','secretary','marshall','sails','general_marshal','dept_marshal');
+  const canReport = ctx.can('mayor','vp_internal','vp_external','secretary','marshall','general_marshal','dept_marshal');
   const canApprove = ctx.can('mayor','vp_internal','vp_external');
   const canNote = ctx.can(...WRITE_ROLES) && ctx.profile.real !== 'sails_president', canAssignHere = canNote && canAssign(r, ctx.profile.real);   // the President can read violations but the database lets only the writing roles change them
   const TK = 'alpha-f-watch-tab', openSet = new Set();
@@ -52,7 +52,7 @@ export async function mountWatch(el, ctx) {
     function actions(v) {
       const a = [];
       if (v.status === 'awaiting_approval' && canApprove) a.push(`<button class="btn gold sm" data-act="approve" data-id="${v.id}">Approve</button><button class="btn ghost sm" data-act="reject" data-id="${v.id}">Reject</button>`);
-      if (v.status === 'pending' && ctx.can('marshall','sails','mayor','vp_internal','vp_external','secretary','general_marshal','dept_marshal')) a.push(`<button class="btn ghost sm" data-act="reqres" data-id="${v.id}">Request resolve</button>`);
+      if (v.status === 'pending' && ctx.can('marshall','mayor','vp_internal','vp_external','secretary','general_marshal','dept_marshal')) a.push(`<button class="btn ghost sm" data-act="reqres" data-id="${v.id}">Request resolve</button>`);
       if (v.status === 'resolve_requested' && ctx.can('secretary','mayor','vp_internal','vp_external')) a.push(`<button class="btn ghost sm" data-act="forward" data-id="${v.id}">Forward to VP</button>`);
       if (v.status === 'resolve_forwarded' && canApprove) a.push(`<button class="btn gold sm" data-act="resolve" data-id="${v.id}">Resolve</button>`);
       const s = std(v.standard_id);

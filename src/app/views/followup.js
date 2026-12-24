@@ -11,7 +11,7 @@ export async function photoData(file) {
 export const savePhoto = (violation_id, photo) => db(sb.from('v2_violation_photos').insert({ violation_id, photo }));
 export const needV100 = e => followupNotReady(e) ? 'Run the v100 SQL in Supabase first (supabase/v100_violation_followup.sql).' : (e?.message || 'Could not save');
 
-const OFFICER_ROLES = ['mayor', 'vp_internal', 'vp_external', 'class_secretary', 'class_treasurer', 'marshall', 'sails', 'general_marshal', 'dept_marshal'];
+const OFFICER_ROLES = ['mayor', 'vp_internal', 'vp_external', 'class_secretary', 'class_treasurer', 'marshall', 'general_marshal', 'dept_marshal'];
 
 /* v: the violation row (with note, assigned_to, assigned_name, due_on). who/what: names for the heading. canNote: may edit the note and add photos. */
 export async function openFollowup(ctx, v, { who = '', what = '', canNote = false, after = () => {} } = {}) {

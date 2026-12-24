@@ -26,7 +26,7 @@ export async function mountAttendance(el, ctx) {
 }
 
 async function draw(host, ctx, members, standards, redraw) {
-  const manage = ctx.can('vp_external'), scanRoles = ctx.can('mayor', 'vp_internal', 'vp_external', 'class_secretary', 'marshall', 'sails', 'general_marshal', 'dept_marshal'), isMayor = ctx.can('mayor'), uid = ctx.profile.user_id, canCompile = ctx.can('vp_external'), canNotify = ctx.can('mayor', 'pio');
+  const manage = ctx.can('vp_external'), scanRoles = ctx.can('mayor', 'vp_internal', 'vp_external', 'class_secretary', 'marshall', 'general_marshal', 'dept_marshal'), isMayor = ctx.can('mayor'), uid = ctx.profile.user_id, canCompile = ctx.can('vp_external'), canNotify = ctx.can('mayor', 'pio');
   const sees = ctx.can('mayor', 'vp_external', 'marshall', 'treasurer', 'secretary', 'class_secretary', 'pio', 'auditor', 'general_marshal', 'dept_marshal'), collects = !!ctx.collects;
   const act = members.filter(x => x.status === 'active'), mname = id => members.find(m => m.id === id)?.full_name || '?';
   let events, scans, viol = [], paid = new Set(), posts = [];
@@ -116,7 +116,7 @@ async function draw(host, ctx, members, standards, redraw) {
   /* The VP External's order: who is assigned to scan this event */
   async function orderEvent(e) {
     if (!e) return;
-    const off = await db(sb.from('v2_profiles').select('user_id,full_name,role').in('role', ['mayor', 'vp_internal', 'vp_external', 'class_secretary', 'class_treasurer', 'marshall', 'sails', 'general_marshal', 'dept_marshal']).order('full_name')).catch(() => []), cur = new Set(e.scanner_ids || []);
+    const off = await db(sb.from('v2_profiles').select('user_id,full_name,role').in('role', ['mayor', 'vp_internal', 'vp_external', 'class_secretary', 'class_treasurer', 'marshall', 'general_marshal', 'dept_marshal']).order('full_name')).catch(() => []), cur = new Set(e.scanner_ids || []);
     modal(`<h3>Order: ${esc(e.title)}</h3><p class="muted" style="margin:0 0 8px">Only the officers you tick can scan this event. Nobody else can, not even you, unless you tick yourself.</p>
       <div class="card" style="max-height:40vh;overflow:auto;padding:6px 10px">${off.map(o => `<label class="ck"><input type="checkbox" data-u="${o.user_id}"${cur.has(o.user_id) ? ' checked' : ''}><span>${esc(o.full_name)} · ${esc(ROLE_LABEL[o.role] || o.role)}</span></label>`).join('') || '<p class="empty">No officers found.</p>'}</div>
       <label>Note for the officers (optional)</label><input id="on" maxlength="300" value="${esc(e.order_note || '')}" placeholder="Gate 1, 6:30 AM, bring your phones">
