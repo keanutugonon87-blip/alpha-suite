@@ -1,5 +1,5 @@
 -- v112: Class Mayor limits on SAILS files, and who can see the VP and President profiles.
--- DRAFT, NOT APPLIED. Written 25 Dec 2026 from the live definitions. Owner answers 24 Dec 2026:
+-- APPLIED 25 Dec 2026 (owner approved "Approve V112" after the rolled-back test). Written 25 Dec 2026 from the live definitions. Owner answers 24 Dec 2026:
 --   * VP External and the General Marshal may be the President's deputy alongside VP Internal: ALREADY TRUE (v2_deputy_set accepts all three and the Name a deputy
 --     picker lists all three; the test names each as deputy). No change needed.
 --   * The Class Mayor must NOT read the SAILS backup files and documents: the storage rules still let a Class Mayor session do that (the app already hides the
