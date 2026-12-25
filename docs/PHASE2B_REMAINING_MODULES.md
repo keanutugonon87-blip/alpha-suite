@@ -244,3 +244,9 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - v111 APPLIED 23 Dec 2026 (owner approved "Approve V111"). Live check: 148 capabilities, 344 role rows (unchanged, v111 adds none), 0 temp accounts, 0 active duty rows on retired roles (the 2 old rows kept, switched off), the word `vice_mayor` remains only in `v2_schema_marks` on purpose, 0 policies with a retired name, `v2_has_role` no longer has the Vice Mayor alias.
 - Phase 2b (database side) is complete: v106 to v111. Next: the app code in `src/app` (role lists that still name `sails` or `vice_mayor`), then push when the owner says "push".
 - App code 24 Dec 2026: the retired `sails` role was removed from 22 role lists in `src/app` (staff tabs, roles matrix, watch, attendance, follow-up). No account holds it, so nothing changes on screen. The `sails` fund key is not a role and stays. Build and 108 tests pass. Not yet on the live site (needs the owner's "push").
+
+## Draft status, 25 Dec 2026 (v112 Class Mayor limits and profile visibility; drafted, nothing applied)
+- Owner answers 24 Dec: deputy may be VP Internal, VP External or General Marshal (already true, no change); the Class Mayor must not read SAILS backups and documents; the Class Mayor and the Auditor see the VP and President profiles.
+- Files: `supabase/v112_class_mayor_limits.sql`, `supabase/tests/class_mayor_limits_matrix.sql`. One new capability `records.read_files` (3 role rows); 4 storage rules and `profiles_read` changed.
+- Rolled-back test: 480 comparisons, 68 differ, all intended, only the two Class Mayor accounts and the Auditor. Class Mayor loses backups (13 files), documents (1 file), uploads; gains 3 profile rows. Auditor gains 3 profile rows.
+
