@@ -1,5 +1,5 @@
 -- v114: the database refuses Scan and Inspect when no inspection is open.
--- NOT YET APPLIED (drafted 26 Dec 2026). Apply only on the owner's explicit "Approve v114", and only AFTER the app is pushed
+-- APPLIED 27 Dec 2026 (owner: "approve v114").
 -- (the app's "Report a violation" form now sends source = 'report'; an older cached app would hit the new error while an inspection is closed).
 -- Owner answers 26 Dec 2026: only Scan and Inspect are refused (Report a violation keeps working); a late sync is accepted if the scan is dated
 -- within that inspection (up to 2 days after it closed).

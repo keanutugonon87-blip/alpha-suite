@@ -254,7 +254,7 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - Pushed to origin/main 25 Dec 2026 (f366ea0): v106 to v112, the app role-list cleanup and these notes.
 
 
-## Status, 26 Dec 2026 (v114 scan guard and v115 Treasurer closes months; DRAFTED, NOT APPLIED)
+## Status, 27 Dec 2026 (v114 scan guard and v115 Treasurer closes months; APPLIED)
 - Owner request 25 Dec: the database refuses scans when inspection is closed; the Class Mayor can no longer close months or waive charges; that is the SAILS Treasurer's work.
 - Owner answers 26 Dec: the SAILS Treasurer alone opens, closes, reopens and waives; the Class Treasurer follows; VPs keep excusing students; only Scan and Inspect are refused when closed (Report a violation keeps working); a late sync is accepted if dated within that inspection (up to 2 days after closing).
 - Files: `supabase/v114_scan_guard.sql`, `supabase/v115_treasurer_closes_months.sql`, `supabase/tests/scan_guard_treasurer_matrix.sql`.

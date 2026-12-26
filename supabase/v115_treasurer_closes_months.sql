@@ -1,5 +1,5 @@
 -- v115: closing and reopening months and periods, and excusing (waiving) charges, become the SAILS Treasurer's work.
--- NOT YET APPLIED (drafted 26 Dec 2026). Apply only on the owner's explicit "Approve v115".
+-- APPLIED 27 Dec 2026 (owner: "approve v115").
 -- Owner answers 26 Dec 2026: the SAILS Treasurer (role 'treasurer') is the one who opens/closes/reopens months and periods and waives; the Class Treasurer follows.
 -- VPs keep excusing students (owner's selection "VPs keep excusing; Class Mayor loses it").
 -- Capability holders after this change: month.close = treasurer; charges.waive = treasurer, vp_internal, vp_external; charges.unwaive = treasurer.
