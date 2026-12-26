@@ -46,12 +46,12 @@ const SCREENS = [
   ['System', ['mayor', 'vp_internal', 'vp_external', 'treasurer']],
 ];
 const ACTIONS = [
-  ['Close a month, reopen a month', ['mayor']],
+  ['Close or reopen a month or a period', ['treasurer!']],   // 'treasurer!' = the SAILS Treasurer only (the Class Treasurer does not inherit it)
   ['Verify a month (cash count)', ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor']],
-  ['Waive a charge', ['mayor', 'vp_internal', 'vp_external']],
-  ['Undo a waiver', ['mayor']],
+  ['Waive a charge', ['treasurer!', 'vp_internal', 'vp_external']],
+  ['Undo a waiver', ['treasurer!']],
   ['Send payment reminders', ['mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor']],
-  ['Reset a student PIN', ['mayor', 'treasurer']],
+  ['Reset a student PIN', ['treasurer!', 'vp_internal', 'vp_external']],
   ['Link or unlink an officer login', ['mayor']],
   ['Create or revoke guest codes', ['mayor']],
   ['Add, edit or delete duties', ['mayor']],
@@ -76,7 +76,7 @@ const ACTIONS = [
 ];
 const grid = (title, rows) => `<div class="card pad" style="margin-bottom:12px;overflow-x:auto"><b>${title}</b>
   <table class="rolegrid"><thead><tr><th></th>${ROLES.map(r => `<th scope="col">${r[1]}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map(([n, who]) => `<tr><th scope="row">${n}</th>${ROLES.map(r => (who.includes(r[0]) || (r[0] === 'class_treasurer' && who.includes('treasurer'))) ? `<td aria-label="${r[1]}: yes"><span class="tag ok">✓</span></td>` : `<td aria-label="${r[1]}: no" class="muted">–</td>`).join('')}</tr>`).join('')}
+  ${rows.map(([n, who]) => `<tr><th scope="row">${n}</th>${ROLES.map(r => (who.includes(r[0]) || who.includes(r[0] + '!') || (r[0] === 'class_treasurer' && who.includes('treasurer'))) ? `<td aria-label="${r[1]}: yes"><span class="tag ok">✓</span></td>` : `<td aria-label="${r[1]}: no" class="muted">–</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
 export async function mountRoles(el) {
   el.innerHTML = `<h2 style="margin:0 0 4px">Who can do what</h2><p class="muted" style="margin:0 0 12px">Each officer sees only the screens and buttons their role allows. The database enforces it too, so a hidden button cannot be bypassed.</p>${grid('Screens', SCREENS)}${grid('Actions', ACTIONS)}`;

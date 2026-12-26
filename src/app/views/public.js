@@ -433,7 +433,7 @@ export async function renderPublic(root) {
   /* ---- Navigation: five bottom buttons; Records, Class and More open a small switcher for their pages ---- */
   const GROUPS = [['home', LL('Home', 'Panid'), ['home'], '<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/>'],
     ['records', LL('Records', 'Rekord'), ['archive', 'docs'], '<path d="M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6"/>'],
-    ['class', LL('Class', 'Klase'), ['officers', 'learn', 'bulletin'], '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14.3c1.8.7 3 2.4 3 4.7"/>'],
+    ['class', LL('SAILS', 'SAILS'), ['officers', 'learn', 'bulletin'], '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14.3c1.8.7 3 2.4 3 4.7"/>'],
     ['me', t('me'), ['me'], '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.6 1.7-2.4 3-2.4s2.5.8 3 2.4M15 10h3M15 14h3"/>'],
     ['more', LL('More', 'Dugang'), ['faq', 'privacy'], '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>']];
   const TABLABEL = { archive: t('archive'), docs: t('pubDocs'), officers: t('officers'), learn: t('learn'), bulletin: t('bulletin'), faq: t('faq'), privacy: t('privacy'), me: t('me') };
@@ -490,7 +490,7 @@ export async function renderPublic(root) {
   async function load() {
     try {
       const opt = p => db(p).catch(() => []);
-      const [o, tr, ann, docs0, mine, faq, coa, fund, arch, tix] = await Promise.all([db(sb.rpc('v2_public_officers')), db(sb.rpc('v2_public_treasury')), opt(sb.rpc('v2_public_announcements')), opt(sb.rpc('v2_public_documents')), opt(sb.rpc('v2_my_record_requests', { p_token: tok() })), opt(sb.rpc('v2_public_faq')), opt(sb.rpc('v2_public_coa')), opt(sb.rpc('v2_my_fund_requests', { p_token: tok() })), opt(sb.rpc('v2_public_archive')), opt(sb.rpc('v2_my_tickets', { p_token: tok() }))]);
+      const [o, tr, ann, docs0, mine, faq, coa, fund, arch, tix] = await Promise.all([db(sb.rpc('v2_public_sails_officers')).catch(() => db(sb.rpc('v2_public_officers'))), db(sb.rpc('v2_public_treasury')), opt(sb.rpc('v2_public_announcements')), opt(sb.rpc('v2_public_documents')), opt(sb.rpc('v2_my_record_requests', { p_token: tok() })), opt(sb.rpc('v2_public_faq')), opt(sb.rpc('v2_public_coa')), opt(sb.rpc('v2_my_fund_requests', { p_token: tok() })), opt(sb.rpc('v2_public_archive')), opt(sb.rpc('v2_my_tickets', { p_token: tok() }))]);
       const docs = [...(Array.isArray(arch) ? arch : []), ...(Array.isArray(docs0) ? docs0 : [])].sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));   // docs stay empty until the v30 SQL is run
       const first = !data; data = { off: o, tre: tr, ann, docs, mine: Array.isArray(mine) ? mine : [], faq: Array.isArray(faq) ? faq : [], coa: Array.isArray(coa) ? coa : [], fund: Array.isArray(fund) ? fund : [], tix: Array.isArray(tix) ? tix : [] }; announceNew(ann); if (first) pstate = await pushState(); if (first || (tab !== 'learn' && tab !== 'me')) paint();
     } catch (e) {
