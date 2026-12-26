@@ -263,7 +263,7 @@ Null-role hole closed: `v2_set_setting`, `v2_unit_add_section`.
 - App edits (built, 108 tests pass, not pushed): `watch.js` sends `source: 'report'` on the Report form; `treasury.js` shows Close period, Close month and Reopen only to the SAILS Treasurer; `balances.js` shows Excuse to the SAILS Treasurer and both VPs, Undo to the SAILS Treasurer.
 - Rollout order: push the app first, then apply v114 (otherwise an old cached app's Report form would be refused while inspection is closed). v115 can go any time (the old app only shows buttons that the database then refuses).
 
-## Status, 27 Dec 2026 (v116 PIN reset and v117 SAILS officers list; DRAFTED, NOT APPLIED)
+## Status, 27 Dec 2026 (v116 PIN reset and v117 SAILS officers list; APPLIED)
 - Owner 27 Dec: the Class Mayor must not reset PINs (Timon told students to ask him, and the database allowed it); and the student "Class" tab should become "SAILS" and list the SAILS officers with photos.
 - v116 (`supabase/v116_pin_reset_sails_officers.sql`): `members.pin_reset` = sails_president, treasurer, vp_internal, vp_external. Class Mayor and Class Treasurer removed. Error text updated.
 - v117 (`supabase/v117_public_sails_officers.sql`): new `v2_public_sails_officers()`; positions President, VP Internal, VP External, Secretary, Treasurer, Auditor, PIO, General Marshal (only real accounts; `.test` demo emails left out). Photos come from the officer's card in the Officers directory.

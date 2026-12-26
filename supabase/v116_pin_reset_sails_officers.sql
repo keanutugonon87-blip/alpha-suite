@@ -1,5 +1,5 @@
 -- v116: resetting a student's PIN becomes the work of the SAILS President, VP Internal, VP External and SAILS Treasurer.
--- NOT YET APPLIED (drafted 27 Dec 2026). Apply only on the owner's explicit "Approve v116".
+-- APPLIED 27 Dec 2026 (owner: "approve v116"; the first attempt timed out at the connector prompt and saved nothing, applied on the second).
 -- Owner (27 Dec 2026): the Class Mayor must not reset PINs; it belongs to the SAILS VPs and the SAILS Treasurer. Chosen: President, VP Internal, VP External, SAILS Treasurer.
 -- members.pin_reset holders after: sails_president, treasurer, vp_internal, vp_external (Class Mayor and Class Treasurer removed).
 -- members.pin_view (see who has a PIN set) is unchanged.
