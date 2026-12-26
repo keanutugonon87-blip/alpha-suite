@@ -1,5 +1,5 @@
 -- v117: a read-only list of the SAILS officers for the student page (the bottom tab "SAILS").
--- NOT YET APPLIED (drafted 27 Dec 2026). Apply only on the owner's explicit "Approve v117".
+-- APPLIED 27 Dec 2026 (owner: "approve v117").
 -- Owner (27 Dec 2026): rename the "Class" tab to "SAILS" and show SAILS officers; show name, position and profile photo.
 -- Name and position come from the officer accounts (v2_profiles), so the list stays right when roles change; accounts with an email ending in .test (demo accounts) are left out.
 -- Photo, bio, term, awards and birthday come from the officer's card in the Officers directory (v2_officers), matched by user_id; an officer without a card shows initials.
