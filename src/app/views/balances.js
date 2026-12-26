@@ -3,7 +3,7 @@ import { exportXLSX } from '../xlsx.js';
 import { percentPaid } from '../money.js';
 
 export async function mountBalances(el, ctx) {
-  const canWrite = !!ctx.collects, canRemind = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor'), canWaive = ctx.can('mayor', 'vp_internal', 'vp_external'), isMayor = ctx.can('mayor');
+  const canWrite = !!ctx.collects, canRemind = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor'), canWaive = ctx.profile.role === 'treasurer' || ctx.can('vp_internal', 'vp_external'), canUndo = ctx.profile.role === 'treasurer';   // the SAILS Treasurer and both SAILS VPs excuse a charge; only the SAILS Treasurer undoes one; the Class Mayor does neither
   let sel = null, only = 'owing';
   el.innerHTML = skeleton(5);
 
@@ -23,7 +23,7 @@ export async function mountBalances(el, ctx) {
         <button class="btn ghost" id="csv">Export (Excel)</button>${canRemind && !c.closed && owing.length ? '<button class="btn" id="rem">🔔 Remind those who owe</button>' : ''}${canWrite ? `<button class="btn ghost" id="fnd" style="margin-left:auto">Fund: ${esc(fundLabel(c.fund))}</button><button class="btn ghost" id="cls" >${c.closed ? 'Reopen charge' : 'Close charge'}</button>` : ''}</div>
       <div class="card">${shown.map(r => `<div class="row"><div class="m"><b>${esc(r.name)}</b><small>${r.waived ? `Excused: ${esc(r.waive_reason || '')}` : `Paid ${peso(r.paid)} of ${peso(r.due)}`}</small>${r.paid > 0 && !r.waived && r.owed > 0 ? `<div class="prog mini" role="img" aria-label="${percentPaid(r.paid, r.due)}% paid"><i style="width:${percentPaid(r.paid, r.due)}%"></i></div>` : ''}</div>
         <div style="display:flex;align-items:center;gap:8px"><span class="tag ${r.owed <= 0 ? 'ok' : r.paid > 0 ? 'warn' : 'bad'}">${r.waived ? 'excused' : r.owed <= 0 ? 'paid' : r.paid > 0 ? 'owes ' + peso(r.owed) : 'unpaid'}</span>
-        ${canWrite && r.owed > 0 && !c.closed ? `<button class="btn gold sm" data-c="${r.member_id}" data-a="${r.owed}">Collect</button>` : ''}${canWaive && r.owed > 0 && !r.waived ? `<button class="btn ghost sm" data-w="${r.member_id}" title="Excuse this student from the charge">Excuse</button>` : ''}${isMayor && r.waived ? `<button class="btn ghost sm" data-uw="${r.member_id}">Undo</button>` : ''}</div></div>`).join('') || '<p class="empty">Nobody here.</p>'}</div>`
+        ${canWrite && r.owed > 0 && !c.closed ? `<button class="btn gold sm" data-c="${r.member_id}" data-a="${r.owed}">Collect</button>` : ''}${canWaive && r.owed > 0 && !r.waived ? `<button class="btn ghost sm" data-w="${r.member_id}" title="Excuse this student from the charge">Excuse</button>` : ''}${canUndo && r.waived ? `<button class="btn ghost sm" data-uw="${r.member_id}">Undo</button>` : ''}</div></div>`).join('') || '<p class="empty">Nobody here.</p>'}</div>`
       : '<p class="empty">No charges yet. A charge is something every student owes, like dues or a contribution.</p>'}`;
     el.querySelector('#ch').onchange = e => { sel = e.target.value; draw(); };
     const f = el.querySelector('#f'); if (f) { f.value = only; f.onchange = () => { only = f.value; draw(); }; }

@@ -208,7 +208,7 @@ export async function mountWatch(el, ctx) {
         m.querySelectorAll('#rs [data-k]').forEach(b => b.onclick = () => { const [mi, si] = b.dataset.k.split('|'); m.querySelector('[name=m]').value = mi; m.querySelector('[name=s]').value = si; });
         m.querySelector('#rf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
           try { remember(f.get('m'), f.get('s'), members, standards); const note = cleanNote(f.get('n')), file = f.get('p'), pic = file && file.size ? await photoData(file) : null, id = uuid();
-            const res = await safeWrite('v2_violations', { id, member_id: f.get('m'), standard_id: f.get('s'), occurred_on: f.get('d'), reported_by: `${r} ${name}`, status: canApprove ? 'pending' : 'awaiting_approval', ...(note ? { note } : {}) });
+            const res = await safeWrite('v2_violations', { id, member_id: f.get('m'), standard_id: f.get('s'), occurred_on: f.get('d'), source: 'report', reported_by: `${r} ${name}`, status: canApprove ? 'pending' : 'awaiting_approval', ...(note ? { note } : {}) });
             let extra = ''; if (pic) { if (res.queued) extra = ' (photo not saved: add it later with Follow-up)'; else { try { await savePhoto(id, pic); } catch (x) { extra = ' (photo not saved: ' + needV100(x) + ')'; } } }
             toast((res.queued ? 'No signal — saved on this device, will send automatically' : canApprove ? 'Recorded' : 'Submitted for approval') + extra); close(); draw().catch(() => {}); } catch (x) { m.querySelector('#er').textContent = x.message; } }; });
   }

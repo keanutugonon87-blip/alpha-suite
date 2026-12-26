@@ -43,7 +43,7 @@ export async function mountTreasury(el, ctx) {
     const entries = raw.map(e => ({ ...e, ...(xtra.get(e.id) || {}), who: nameOf(e.member_id) || e.payer_name || '—', hasImg: hasImg.has(e.id), charge: charges.find(c => c.id === e.charge_id)?.title, fundK: e.fund || charges.find(c => c.id === e.charge_id)?.fund || '', locked: lockedMonths.has(ymManila(e.occurred_at)) }));
     allEntries = entries;
     const cur = periods.find(p => p.status === 'open'); curPeriod = cur;
-    if (!cur) { el.innerHTML = `${isGlobal ? unitPicker() : ''}<div class="empty"><b>No open period for this class</b>Ask the Class Mayor to open one.</div>`; wirePicker(); return; } const past = periods.filter(p => p.status === 'closed');
+    if (!cur) { el.innerHTML = `${isGlobal ? unitPicker() : ''}<div class="empty"><b>No open period for this class</b>Ask the SAILS Treasurer to open one.</div>`; wirePicker(); return; } const past = periods.filter(p => p.status === 'closed');
     const curE = entries.filter(e => e.period_id === cur.id), ok = curE.filter(e => e.status === 'approved');
     const coll = ok.filter(e => e.kind === 'collection').reduce((s, e) => s + +e.amount, 0), exp = ok.filter(e => e.kind === 'expense').reduce((s, e) => s + +e.amount, 0);
     const bal = +cur.opening_balance + coll - exp, pendingN = curE.filter(e => e.status === 'pending').length;
@@ -78,7 +78,7 @@ export async function mountTreasury(el, ctx) {
         <div class="bar" style="margin-top:14px">${canWrite ? `<button class="btn gold" id="addIn">+ Collection</button><button class="btn" id="scan">Scan QR</button><button class="btn" id="addOut">+ Expense</button>` : ''}
           <input id="q" type="search" placeholder="Search name, receipt, purpose" aria-label="Search entries" value="${esc(qtext)}" style="flex:1 1 150px;min-width:0"><select id="flt" style="width:auto"><option value="all">All</option><option value="collection">Collections</option><option value="expense">Expenses</option><option value="pending">Pending${pendingN ? ` (${pendingN})` : ''}</option></select></div>
         <div class="card"><h3 style="font-size:1rem;margin-bottom:6px">${esc(cur.name)}</h3>${rows(shown, true)}</div>
-        <div class="bar"><button class="btn ghost" id="csv">Export ledger (Excel)</button><button class="btn ghost" id="rep">Period report</button><button class="btn ghost" id="mrep">Monthly report</button><button class="btn ghost" id="mclose">Month close${lockedMonths.size ? ` (${lockedMonths.size} 🔒)` : ''}</button>${isMayor ? '<button class="btn danger" id="close" style="margin-left:auto">Close period…</button>' : ''}</div>`;
+        <div class="bar"><button class="btn ghost" id="csv">Export ledger (Excel)</button><button class="btn ghost" id="rep">Period report</button><button class="btn ghost" id="mrep">Monthly report</button><button class="btn ghost" id="mclose">Month close${lockedMonths.size ? ` (${lockedMonths.size} 🔒)` : ''}</button>${isSailsT ? '<button class="btn danger" id="close" style="margin-left:auto">Close period…</button>' : ''}</div>`;
     } else {
       body = past.length ? past.map(p => { const pe = entries.filter(e => e.period_id === p.id && e.status === 'approved');
         return `<div class="card"><div class="row" style="border:0;cursor:pointer" data-past="${p.id}"><div class="m"><b>${esc(p.name)}</b><small>Closed ${fmtDate(p.closed_at)} by ${esc(p.closed_by_name || '—')}</small></div>
@@ -159,7 +159,7 @@ export async function mountTreasury(el, ctx) {
       });
   }
 
-  /* Month close: someone counts the money, a different officer (the Mayor) closes the month, and its entries are locked. */
+  /* Month close: someone counts the money, a different officer (the SAILS Treasurer) closes the month, and its entries are locked. */
   function monthClose(entries, periods, closes) {
     const by = Object.fromEntries(closes.map(c => [c.month, c]));
     const cur = ymManila(new Date());
@@ -183,9 +183,9 @@ export async function mountTreasury(el, ctx) {
       const chk = steps.length ? `<details class="chk" style="margin-top:6px"${steps.some(x => !x[0]) ? ' open' : ''}><summary><small>Checklist · ${steps.filter(x => x[0]).length} of ${steps.length} done</small></summary>${steps.map(x => `<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="tag ${x[2]}">${x[0] ? '✓' : x[2] === 'warn' ? '!' : '○'}</span><small>${esc(x[1])}</small></div>`).join('')}
         <label style="display:flex;gap:8px;align-items:center;margin-top:6px;cursor:pointer"><input type="checkbox" data-mc="${k}" style="width:auto"${ticked ? ' checked' : ''}><small>I reviewed the monthly report for ${label(k)}</small></label></details>` : '';
       return `<div class="row stk"><div class="m"><b>${label(k)} ${tag}</b><small>Fund balance at month end: ${peso(bal)}</small>${info}${chk}</div>
-        <div class="acts">${canCount && st !== 'closed' ? `<button class="btn ghost sm" data-v="${k}">${st === 'checked' ? 'Count again' : 'Count the money'}</button>` : ''}${isMayor && st === 'checked' ? `<button class="btn gold sm" data-c="${k}">Close month</button>` : ''}${isMayor && st === 'closed' ? `<button class="btn ghost sm" data-r="${k}">Reopen</button>` : ''}</div></div>`;
+        <div class="acts">${canCount && st !== 'closed' ? `<button class="btn ghost sm" data-v="${k}">${st === 'checked' ? 'Count again' : 'Count the money'}</button>` : ''}${isSailsT && st === 'checked' ? `<button class="btn gold sm" data-c="${k}">Close month</button>` : ''}${isSailsT && st === 'closed' ? `<button class="btn ghost sm" data-r="${k}">Reopen</button>` : ''}</div></div>`;
     };
-    modal(`<h3>Month close</h3><p class="muted" style="margin:0 0 8px">Count the cash on hand and compare it with the records. After a different officer closes the month, its entries are locked. Only the Mayor can reopen it.</p>
+    modal(`<h3>Month close</h3><p class="muted" style="margin:0 0 8px">Count the cash on hand and compare it with the records. After a different officer closes the month, its entries are locked. Only the SAILS Treasurer can reopen it.</p>
       <div class="card" style="max-height:52vh;overflow:auto">${months.map(rowFor).join('')}</div><button class="btn ghost" id="mx" style="width:100%;margin-top:12px">Close</button><div class="err" id="er"></div>`, (m, close) => {
       m.querySelector('#mx').onclick = close;
       const run = async (fn, ok) => { try { await fn(); toast(ok); close(); draw().catch(() => {}); } catch (e) { m.querySelector('#er').textContent = /function|schema cache/i.test(e.message) ? 'Month close is not switched on in the database yet. Run the v4 SQL.' : e.message; } };
