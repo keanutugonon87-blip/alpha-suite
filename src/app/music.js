@@ -14,7 +14,7 @@ export async function mountMusic(root) {
   if (!(await exists()) || root.querySelector('#mus')) return;
   const b = document.createElement('button');
   b.id = 'mus'; b.type = 'button';
-  b.style.cssText = 'position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:39;width:44px;height:44px;border-radius:50%;border:1px solid var(--line,rgba(255,255,255,.25));background:var(--card-glass,rgba(10,40,30,.85));color:inherit;font-size:1.2rem;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px)';
+  b.style.cssText = 'position:fixed;left:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:39;width:44px;height:44px;border-radius:50%;border:1px solid var(--line,rgba(255,255,255,.25));background:var(--card-glass,rgba(10,40,30,.85));color:inherit;font-size:1.2rem;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px)';
   const paint = () => { const on = playing(); b.textContent = on ? '🎵' : '🔇'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Turn the SAILS theme music off' : 'Turn the SAILS theme music on'); b.title = on ? 'Music on' : 'Music off'; };
   b.onclick = async () => { if (playing()) { audio.pause(); save(false); } else save(await start()); paint(); };
   root.appendChild(b); paint();
