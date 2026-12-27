@@ -378,9 +378,9 @@ export function mountHelpDesk() {
       <p class="hd-note">${esc(L('Answers come from the SAILS guide, sometimes with AI. I never see your private records. Do not type your PIN.', 'Ang mga tubag gikan sa SAILS guide, usahay uban ang AI. Dili ko makakita sa imong pribado nga rekord. Ayaw i-type ang imong PIN.'))}</p>`;
     document.body.appendChild(panel); log = panel.querySelector('#hd-log'); if (kept) { log.replaceChildren(...kept); log.scrollTop = log.scrollHeight; kept = null; wireAll(); } else welcome(); showQuota(); loadQuota().then(showQuota);
     panel.querySelector('#hd-mic')?.addEventListener('click', e => {
-      const r = new SR(); r.lang = getLang() === 'ceb' ? 'fil-PH' : 'en-PH'; r.interimResults = false; const b = e.currentTarget; b.classList.add('on'); mood('listen');
+      const r = new SR(); r.lang = getLang() === 'ceb' ? 'fil-PH' : 'en-PH'; r.interimResults = false; const b = e.currentTarget; b.classList.add('on'); mood('listen'); window.dispatchEvent(new CustomEvent('sails:mic', { detail: true }));
       r.onresult = ev => { const v = ev.results[0][0].transcript; panel?.querySelector('#hd-q') && (panel.querySelector('#hd-q').value = ''); ask(v); };
-      r.onend = r.onerror = () => { b.classList.remove('on'); mood(baseMood()); }; try { r.start(); } catch { b.classList.remove('on'); }
+      r.onend = r.onerror = () => { b.classList.remove('on'); mood(baseMood()); window.dispatchEvent(new CustomEvent('sails:mic', { detail: false })); }; try { r.start(); } catch { b.classList.remove('on'); window.dispatchEvent(new CustomEvent('sails:mic', { detail: false })); }
     });
     panel.querySelector('.hd-av').onclick = () => { const q = QUIPS[Math.floor(Math.random() * QUIPS.length)]; mood('wink', 2200); panel.querySelector('.hd-av').classList.add('spin1'); setTimeout(() => panel?.querySelector('.hd-av')?.classList.remove('spin1'), 900); say(esc(L(q[0], q[1])), 'bot'); };
     let typeT = 0; panel.querySelector('#hd-q').addEventListener('input', () => { if (!panel.querySelector('.hd-av.think')) mood('listen'); clearTimeout(typeT); typeT = setTimeout(() => { if (!panel?.querySelector('.hd-av.think')) mood(baseMood()); }, 1500); });

@@ -243,7 +243,8 @@ export async function renderPublic(root) {
     let sceneChanged = false; const th = getTheme(), sz = getTextSize(), on = (c, v) => c === v ? ' on' : '';
     modal(`<h3>${t('display')}</h3><label>${t('textSize')}</label><div class="dispgrid" data-g="sz">${[[100, 'Aa'], [115, 'Aa+'], [130, 'Aa++']].map(([v, l]) => `<button class="btn ghost${on(sz, v)}" data-v="${v}" aria-pressed="${sz === v}">${l}</button>`).join('')}</div>
       <label>${t('theme')}</label><div class="dispgrid" data-g="th">${[['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]].map(([v, l]) => `<button class="btn ghost${on(th, v)}" data-v="${v}" aria-pressed="${th === v}">${l}</button>`).join('')}</div>
-      <button class="btn ghost" id="dx" style="width:100%">${t('done')}</button>`, (m, close) => {
+      <div id="musbox"></div><button class="btn ghost" id="dx" style="width:100%">${t('done')}</button>`, (m, close) => {
+      import('../music.js').then(mu => mu.fillPanel(m.querySelector('#musbox'))).catch(() => {});
       m.querySelector('#dx').onclick = () => { close(); if (sceneChanged) renderPublic(root); };
       m.querySelectorAll('[data-g] .btn').forEach(b => b.onclick = () => { const g = b.parentElement.dataset.g; if (g === 'sz') setTextSize(+b.dataset.v); else setTheme(b.dataset.v);
         b.parentElement.querySelectorAll('.btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
