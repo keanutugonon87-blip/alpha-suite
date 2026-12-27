@@ -7,6 +7,14 @@ import { renderReceipt } from './views/receipt.js';
 
 const root = document.getElementById('root');
 let stop = null;
+/* The loading screen (#boot in index.html) stays until the first screen is ready and its intro has played (at least 1.2 s), then fades out. After 8 s it goes anyway, so a slow connection is never trapped behind it. */
+const boot = document.getElementById('boot'), bootAt = performance.now();
+let bootGone = false;
+function hideBoot() {
+  if (bootGone || !boot) return; bootGone = true;
+  setTimeout(() => { boot.classList.add('out'); setTimeout(() => { boot.remove(); document.getElementById('bootcss')?.remove(); }, 600); }, Math.max(0, 1200 - (performance.now() - bootAt)));
+}
+setTimeout(hideBoot, 8000);
 
 async function route() {
   stop && stop(); stop = null;
@@ -30,7 +38,7 @@ sb.auth.onAuthStateChange(ev => {
   if (ev === 'PASSWORD_RECOVERY') { history.replaceState(null, '', '#/staff'); import('./views/staff.js').then(m => m.showRecovery(root)); }
   if (ev === 'SIGNED_OUT') route();
 });
-route();
+route().finally(hideBoot);
 import('./helpdesk.js').then(m => m.mountHelpDesk()).catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

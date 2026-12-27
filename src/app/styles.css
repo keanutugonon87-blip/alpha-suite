@@ -439,21 +439,22 @@ html[data-theme=dark] img.hvid,html[data-theme=dark] video.hvid{filter:brightnes
 .insp-foot{display:flex;gap:10px;margin-top:16px;position:sticky;bottom:0;padding-top:10px}
 @media(min-width:560px){.insp-fields{grid-template-columns:2fr 1fr}}
 
-/* Loading screen: crest, SAILS '28 rises letter by letter, then COMED wipes in */
-.ld{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;position:relative;overflow:hidden;font-family:system-ui,'Segoe UI',Inter,sans-serif;
+/* Loading screen (#boot): one calm intro. The crest sits still, the title fades in once, the gold line draws once, then the screen fades into the app (see main.js). */
+.ld{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;overflow:hidden;font-family:system-ui,'Segoe UI',Inter,sans-serif;transition:opacity .45s ease,visibility .45s;
 background:radial-gradient(120% 70% at 50% 0%,rgba(242,194,0,.16),transparent 55%),radial-gradient(90% 60% at 50% 105%,rgba(40,160,80,.35),transparent 60%),linear-gradient(180deg,#0f3d22,#082a18)}
+.ld.out{opacity:0;visibility:hidden;pointer-events:none}
 .ld .ldr{width:150px;height:150px;display:grid;place-items:center}
 .ld .ldr img{width:140px;height:140px;object-fit:contain;background:none;padding:0;box-shadow:none;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
 .ld .ldt{font-family:system-ui,'Segoe UI',Inter,sans-serif;line-height:1.2;margin:26px 0 0;font-weight:600;font-size:clamp(26px,8vw,34px);letter-spacing:.3em;padding-left:.3em;display:flex;color:#fff}
-.ld .ldt span{opacity:0;animation:ldrise 3.6s infinite both;animation-delay:calc(var(--i)*.07s)}
-.ld .ldt .y{color:#f2c200;animation-delay:calc(.35s + var(--i)*.07s)}.ld .ldt .sp{width:.5em;animation:none;opacity:0}
-.ld .ldw{margin-top:16px;font-size:.66rem;letter-spacing:.3em;font-weight:500;text-transform:uppercase;color:rgba(255,255,255,.78);animation:ldwipe 3.6s infinite both}
-.ld .ldl{display:block;width:150px;height:2px;margin-top:10px;background:#f2c200;transform-origin:left;animation:ldline 3.6s infinite both}
-.ld .ldf{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:0;right:0;font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5);padding:0 12px}
-@keyframes ldrise{0%,4%{opacity:0;transform:translateY(16px)}18%,86%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(-6px)}}
-@keyframes ldwipe{0%,30%{clip-path:inset(0 100% 0 0)}52%,86%{clip-path:inset(0 0 0 0);opacity:1}96%,100%{clip-path:inset(0 0 0 0);opacity:0}}
-@keyframes ldline{0%,30%{transform:scaleX(0)}52%,86%{transform:scaleX(1);opacity:1}96%,100%{transform:scaleX(1);opacity:0}}
-@media(prefers-reduced-motion:reduce){.ld .ldt span,.ld .ldw,.ld .ldl{animation:none;opacity:1;clip-path:none;transform:none}}
+.ld .ldt span{opacity:0;animation:ldin .5s ease-out forwards;animation-delay:calc(.1s + var(--i)*.06s)}
+.ld .ldt .y{color:#f2c200;animation-delay:calc(.4s + var(--i)*.06s)}.ld .ldt .sp{width:.5em;animation:none;opacity:0}
+.ld .ldw{margin-top:16px;font-size:.66rem;letter-spacing:.3em;font-weight:500;text-transform:uppercase;color:rgba(255,255,255,.78);opacity:0;animation:ldfade .6s ease-out .7s forwards}
+.ld .ldl{display:block;width:150px;height:2px;margin-top:10px;background:#f2c200;transform:scaleX(0);transform-origin:left;animation:ldline .6s ease-out .7s forwards}
+.ld .ldf{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:0;right:0;font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5);padding:0 12px;opacity:0;animation:ldfade .6s ease-out .9s forwards}
+@keyframes ldin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes ldfade{to{opacity:1}}
+@keyframes ldline{to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.ld .ldt span,.ld .ldw,.ld .ldl,.ld .ldf{animation:none;opacity:1;transform:none}.ld .ldt .sp{opacity:0}.ld{transition:none}}
 
 /* ---- Home: brand card, my standing, next activity, quick tiles ---- */
 .hm{display:grid;gap:12px;margin-bottom:16px}

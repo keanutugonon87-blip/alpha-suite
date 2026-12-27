@@ -11,7 +11,7 @@ export function applyDisplay() {
   root.dataset.theme = dark ? 'dark' : 'light';
   root.style.colorScheme = dark ? 'dark' : 'light';
   const sz = getTextSize(); root.style.fontSize = sz === 100 ? '' : sz + '%';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b1426' : '#E7F1E2');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b1426' : '#0a3d1d');
 }
 export const setTheme = v => { put('alpha-theme', v === 'auto' ? '' : v); applyDisplay(); };
 export const setTextSize = v => { put('alpha-text', v === 100 ? '' : String(v)); applyDisplay(); };
