@@ -48,4 +48,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     setInterval(look, 20 * 60 * 1000);
   }).catch(() => {}));
 }
-
+import('./music.js').then(mu => mu.mountMusic(document.body)).catch(() => {});   // theme music button on every screen (welcome, student page, officer desk); shown only when assets/theme.mp3 exists

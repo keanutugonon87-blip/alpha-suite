@@ -239,7 +239,6 @@ export async function renderPublic(root) {
     root.querySelector('.top')?.insertAdjacentHTML('afterend', `<p id="swrow" class="muted" style="margin:6px 14px 0;font-size:.85rem">${getLang() === 'ceb' ? 'Naka-sign in isip opisyal' : 'Signed in as an officer'}${auth.name ? ` (${esc(auth.name)})` : ''} · <a href="#" id="sw">${getLang() === 'ceb' ? 'Ilisan ang opisyal' : 'Switch officer'}</a></p>`);
     root.querySelector('#sw').onclick = async e => { e.preventDefault(); try { await sb.auth.signOut(); } catch { /* ignore */ } location.hash = '#/staff'; location.reload(); };
   }
-  import('../music.js').then(mu => mu.mountMusic(root)).catch(() => {});   // theme music button: shown only when assets/theme.mp3 exists
   root.querySelector('#txt').onclick = () => {
     let sceneChanged = false; const th = getTheme(), sz = getTextSize(), on = (c, v) => c === v ? ' on' : '';
     modal(`<h3>${t('display')}</h3><label>${t('textSize')}</label><div class="dispgrid" data-g="sz">${[[100, 'Aa'], [115, 'Aa+'], [130, 'Aa++']].map(([v, l]) => `<button class="btn ghost${on(sz, v)}" data-v="${v}" aria-pressed="${sz === v}">${l}</button>`).join('')}</div>
