@@ -2,6 +2,7 @@ import './styles.css';
 import { applyDisplay } from './display.js';
 applyDisplay();
 import { sb, esc } from './core.js';
+import { getLang } from './i18n.js';
 import { renderPublic } from './views/public.js';
 import { renderReceipt } from './views/receipt.js';
 
@@ -15,6 +16,8 @@ function hideBoot() {
   setTimeout(() => { boot.classList.add('out'); setTimeout(() => { boot.remove(); document.getElementById('bootcss')?.remove(); }, 600); }, Math.max(0, 1200 - (performance.now() - bootAt)));
 }
 setTimeout(hideBoot, 8000);
+const bootNote = (en, ceb) => { const n = document.getElementById('bootnote'); if (n && !bootGone && !n.textContent) n.textContent = getLang() === 'ceb' ? ceb : en; };
+setTimeout(() => bootNote('Still loading… check your connection', 'Nag-load pa… susiha ang imong koneksyon'), 4000);
 
 async function route() {
   stop && stop(); stop = null;
@@ -51,6 +54,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
   // An app left open for days never reloads by itself, so ask the browser to look for a new version when it comes back to the front and every 20 minutes
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => bootNote('Updating SAILS ’28…', 'Nag-update sa SAILS ’28…'));
     const look = () => reg.update().catch(() => {});
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
     setInterval(look, 20 * 60 * 1000);

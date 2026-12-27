@@ -11,7 +11,7 @@ const r = await build({
 });
 const outs = Object.keys(r.metafile.outputs).map(p => p.replace(/\\/g, '/'));
 const js = Object.entries(r.metafile.outputs).find(([k, v]) => v.entryPoint === 'src/app/main.js')[0].replace(/\\/g, '/'), css = outs.find(p => p.endsWith('.css'));
-const html = readFileSync('src/index.template.html', 'utf8').replace('%JS%', js).replace('%CSS%', css);
+const html = readFileSync('src/index.template.html', 'utf8').replace('%JS%', js).replace('%CSS%', css).replace('%VER%', new Date().toISOString().slice(0, 10) + ' · ' + (js.match(/app\.(\w+)\.js/)?.[1] || ''));
 writeFileSync('index.html', html);
 console.log('built', js, css);
 

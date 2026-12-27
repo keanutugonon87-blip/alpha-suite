@@ -219,13 +219,15 @@ function renderMe(host, opts = {}) {
   else start();
 }
 
+/* Placeholder shaped like the Home tab (brand card, standing card, four tiles), so the page does not jump when the data arrives. */
+const homeSkeleton = () => `<div class="hm"><div class="skel" style="height:150px;border-radius:20px;margin:0"></div><div class="skel" style="height:190px;border-radius:20px;margin:0"></div><div class="hm-g">${'<div class="skel" style="height:78px;margin:0"></div>'.repeat(4)}</div></div>`;
 export async function renderPublic(root) {
   await loadAuth();
   if (!['student', 'officer', 'guest'].includes(auth.kind)) return lockScreen(root);   // the class page opens only after the welcome, the rules and a sign-in (the server reports 'open' to everyone while Require sign-in is off, so go by who the visitor really is)
   if (auth.kind === 'student' && !rulesAccepted()) return renderWelcome(root, () => renderPublic(root), { signedIn: true });   // students who signed in before the rules existed read and agree once
   root.innerHTML = `<div class="top"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><div class="t"><b>SAILS ’28</b><small>PIT-COMED · Batch 28</small></div>
     <span class="chip" id="sync"><i></i><span>Live</span></span><button class="btn ghost sm" id="txt" aria-label="Display: text size and dark mode" title="Text size, dark mode, scenery">Aa</button><button class="btn ghost sm" id="lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button>${auth.kind === 'guest' ? `<button class="btn ghost sm" id="so">${t('signOut')}</button>` : ''}<a class="btn gold sm" href="#/staff" style="text-decoration:none;display:inline-grid;align-items:center">${t('signin')}</a></div>
-    <main id="m" style="padding-bottom:40px">${skeleton(5)}</main>`;
+    <main id="m" style="padding-bottom:40px">${homeSkeleton()}</main>`;
   const off = onSync((s, d) => { const c = root.querySelector('#sync'); if (!c) return; c.className = 'chip ' + s;
     c.querySelector('span').textContent = { live: 'Live', syncing: 'Syncing…', offline: 'Offline', error: 'Sync error' }[s]; c.title = d || ''; });
   let ang = 0, lastTab = '', lastTop = '', pstate = 'unsupported', tab = 'home', cal = newCalState(), data = null, animated = false, pdOpen = null, dq = '', dkind = 'all', dyear = 'all';

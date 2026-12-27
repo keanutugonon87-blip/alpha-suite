@@ -19,3 +19,10 @@
 ## Notes
 - The home-screen icon on Android changes from the bright green tile to the dark green one. Chrome refreshes an installed app's icon within about a day; removing and re-adding the app updates it at once.
 - iOS: the home-screen icon and its white splash come from `apple-touch-icon-180.png` and cannot be recoloured by the manifest.
+
+## Added the same day (further suggestions)
+- **Slow connection:** if the loading screen is still up after 4 s it says "Still loading… check your connection" (Cebuano too). It goes away with the screen, which is removed after 8 s at most.
+- **Updating:** if the browser finds a new version while the loading screen is up, it says "Updating SAILS ’28…".
+- **Build label:** a faint "build 2026-12-27 · HASH" at the top, written by `build.mjs` (`%VER%` in `src/index.template.html`). Ask a student to read it out when something looks out of date.
+- **Home placeholder:** the grey placeholder on the Home tab is now shaped like the page (brand card, standing card, four tiles), so the page does not jump when the data arrives. It is only seen if loading takes longer than the loading screen.
+- Tested in headless Chrome with a backend that never answered: the note appeared at 4 s and the loading screen left by 8 s.

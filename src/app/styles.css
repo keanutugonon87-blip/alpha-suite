@@ -451,10 +451,12 @@ background:radial-gradient(120% 70% at 50% 0%,rgba(242,194,0,.16),transparent 55
 .ld .ldw{margin-top:16px;font-size:.66rem;letter-spacing:.3em;font-weight:500;text-transform:uppercase;color:rgba(255,255,255,.78);opacity:0;animation:ldfade .6s ease-out .7s forwards}
 .ld .ldl{display:block;width:150px;height:2px;margin-top:10px;background:#f2c200;transform:scaleX(0);transform-origin:left;animation:ldline .6s ease-out .7s forwards}
 .ld .ldf{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:0;right:0;font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5);padding:0 12px;opacity:0;animation:ldfade .6s ease-out .9s forwards}
+.ld .ldn{position:absolute;left:0;right:0;bottom:calc(max(24px,env(safe-area-inset-bottom)) + 26px);margin:0;padding:0 16px;font-size:.74rem;color:rgba(255,255,255,.78);animation:ldfade .4s ease-out forwards;opacity:0}.ld .ldn:empty{display:none}
+.ld .ldv{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;font-size:.54rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.34)}
 @keyframes ldin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes ldfade{to{opacity:1}}
 @keyframes ldline{to{transform:scaleX(1)}}
-@media(prefers-reduced-motion:reduce){.ld .ldt span,.ld .ldw,.ld .ldl,.ld .ldf{animation:none;opacity:1;transform:none}.ld .ldt .sp{opacity:0}.ld{transition:none}}
+@media(prefers-reduced-motion:reduce){.ld .ldt span,.ld .ldw,.ld .ldl,.ld .ldf,.ld .ldn{animation:none;opacity:1;transform:none}.ld .ldt .sp{opacity:0}.ld{transition:none}}
 
 /* ---- Home: brand card, my standing, next activity, quick tiles ---- */
 .hm{display:grid;gap:12px;margin-bottom:16px}
