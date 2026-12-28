@@ -1,31 +1,37 @@
 import { sb, db, watch, esc, peso, fmtDate, fmtDateTime, toast, modal, skeleton, uuid, fundOptions, fundLabel, askText, confirmDialog } from '../core.js';
 import { exportXLSX } from '../xlsx.js';
 import { percentPaid } from '../money.js';
+import { isGlobalRole, canManageCharges, pickClass, newChargeRow } from '../chargescope.js';
 
 export async function mountBalances(el, ctx) {
   const canWrite = !!ctx.collects, canRemind = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor'), canWaive = ctx.profile.role === 'treasurer' || ctx.can('vp_internal', 'vp_external'), canUndo = ctx.profile.role === 'treasurer';   // the SAILS Treasurer and both SAILS VPs excuse a charge; only the SAILS Treasurer undoes one; the Class Mayor does neither
+  const canCharge = canManageCharges(ctx.profile, ctx.collects), isGlobal = isGlobalRole(ctx.profile);   // the SAILS Treasurer adds, changes and closes charges for any class; the Class Treasurer for the own class
+  let units = [], unitSel = (() => { try { return sessionStorage.getItem('sails-unit') || ''; } catch { return ''; } })();   // same class choice as the Treasury screen
   let sel = null, only = 'owing';
   el.innerHTML = skeleton(5);
 
   async function draw() {
-    const [charges, bal] = await Promise.all([db(sb.from('v2_charges').select('*').order('created_at', { ascending: false })), db(sb.rpc('v2_balances'))]);
+    if (isGlobal && !units.length) { units = await db(sb.from('v2_units').select('id,name').eq('kind', 'section').order('name')).catch(() => []); unitSel = pickClass(units, unitSel); }
+    const className = (units.find(u => u.id === unitSel) || {}).name || '';
+    const [charges, bal] = await Promise.all([db((q => isGlobal && unitSel ? q.eq('unit_id', unitSel) : q)(sb.from('v2_charges').select('*').order('created_at', { ascending: false }))), db(sb.rpc('v2_balances'))]);
     const open = charges.filter(c => !c.closed);
     if (!sel || !charges.find(c => c.id === sel)) sel = (open[0] || charges[0])?.id;
     const c = charges.find(x => x.id === sel), rows = bal.filter(b => b.charge_id === sel);
     const paid = rows.filter(r => r.owed <= 0), owing = rows.filter(r => r.owed > 0);
     const totalDue = rows.reduce((s, r) => s + +r.due, 0), totalPaid = rows.reduce((s, r) => s + Math.min(r.paid, r.due), 0);
     const shown = only === 'owing' ? owing : only === 'paid' ? paid : rows;
-    el.innerHTML = `<div class="bar"><select id="ch" class="grow">${charges.map(x => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.title)} — ${peso(x.amount)}${x.closed ? ' (closed)' : ''}</option>`).join('') || '<option>No charges yet</option>'}</select>
-      ${canWrite ? '<button class="btn gold" id="new">+ New charge</button>' : ''}</div>
+    el.innerHTML = `${isGlobal && units.length ? `<div class="seg" style="margin-bottom:10px"><label style="display:flex;gap:8px;align-items:center"><small class="muted">Class</small><select id="unitsel" style="width:auto">${units.map(u => `<option value="${u.id}"${u.id === unitSel ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label></div>` : ''}<div class="bar"><select id="ch" class="grow">${charges.map(x => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.title)} — ${peso(x.amount)}${x.closed ? ' (closed)' : ''}</option>`).join('') || '<option>No charges yet</option>'}</select>
+      ${canCharge ? '<button class="btn gold" id="new">+ New charge</button>' : ''}</div>
       ${c ? `<div class="grid"><div class="stat gold"><small>Collected</small><b>${peso(totalPaid)}</b></div><div class="stat"><small>Still owed</small><b>${peso(totalDue - totalPaid)}</b></div><div class="stat"><small>Paid / owing</small><b>${paid.length} / ${owing.length}</b></div></div>
       <div class="prog"><i style="width:${totalDue ? Math.min(100, totalPaid / totalDue * 100) : 0}%"></i></div>
       <div class="bar" style="margin-top:12px"><select id="f" style="width:auto"><option value="owing">Owing</option><option value="paid">Paid</option><option value="all">Everyone</option></select>
-        <button class="btn ghost" id="csv">Export (Excel)</button>${canRemind && !c.closed && owing.length ? '<button class="btn" id="rem">🔔 Remind those who owe</button>' : ''}${canWrite ? `<button class="btn ghost" id="fnd" style="margin-left:auto">Fund: ${esc(fundLabel(c.fund))}</button><button class="btn ghost" id="cls" >${c.closed ? 'Reopen charge' : 'Close charge'}</button>` : ''}</div>
+        <button class="btn ghost" id="csv">Export (Excel)</button>${canRemind && !c.closed && owing.length ? '<button class="btn" id="rem">🔔 Remind those who owe</button>' : ''}${canCharge ? `<button class="btn ghost" id="fnd" style="margin-left:auto">Fund: ${esc(fundLabel(c.fund))}</button><button class="btn ghost" id="cls" >${c.closed ? 'Reopen charge' : 'Close charge'}</button>` : ''}</div>
       <div class="card">${shown.map(r => `<div class="row"><div class="m"><b>${esc(r.name)}</b><small>${r.waived ? `Excused: ${esc(r.waive_reason || '')}` : `Paid ${peso(r.paid)} of ${peso(r.due)}`}</small>${r.paid > 0 && !r.waived && r.owed > 0 ? `<div class="prog mini" role="img" aria-label="${percentPaid(r.paid, r.due)}% paid"><i style="width:${percentPaid(r.paid, r.due)}%"></i></div>` : ''}</div>
         <div style="display:flex;align-items:center;gap:8px"><span class="tag ${r.owed <= 0 ? 'ok' : r.paid > 0 ? 'warn' : 'bad'}">${r.waived ? 'excused' : r.owed <= 0 ? 'paid' : r.paid > 0 ? 'owes ' + peso(r.owed) : 'unpaid'}</span>
         ${canWrite && r.owed > 0 && !c.closed ? `<button class="btn gold sm" data-c="${r.member_id}" data-a="${r.owed}">Collect</button>` : ''}${canWaive && r.owed > 0 && !r.waived ? `<button class="btn ghost sm" data-w="${r.member_id}" title="Excuse this student from the charge">Excuse</button>` : ''}${canUndo && r.waived ? `<button class="btn ghost sm" data-uw="${r.member_id}">Undo</button>` : ''}</div></div>`).join('') || '<p class="empty">Nobody here.</p>'}</div>`
-      : '<p class="empty">No charges yet. A charge is something every student owes, like dues or a contribution.</p>'}`;
+      : `<p class="empty">No charges yet${className ? ' for ' + esc(className) : ''}. A charge is something every student owes, like dues or a contribution.</p>`}`;
     el.querySelector('#ch').onchange = e => { sel = e.target.value; draw(); };
+    el.querySelector('#unitsel')?.addEventListener('change', e => { unitSel = e.target.value; sel = null; try { sessionStorage.setItem('sails-unit', unitSel); } catch { /* private window */ } draw().catch(() => {}); });
     const f = el.querySelector('#f'); if (f) { f.value = only; f.onchange = () => { only = f.value; draw(); }; }
     el.querySelector('#new')?.addEventListener('click', newCharge);
     el.querySelector('#rem')?.addEventListener('click', () => remind(c));
@@ -74,12 +80,13 @@ export async function mountBalances(el, ctx) {
   }
 
   function newCharge() {
-    modal(`<h3>New charge</h3><p class="muted">Applies to every active student.</p><form id="cf"><label>Title</label><input name="t" required placeholder="e.g. Foundation Week shirt">
+    const cn = (units.find(u => u.id === unitSel) || {}).name;
+    modal(`<h3>New charge</h3><p class="muted">${isGlobal && cn ? `For <b>${esc(cn)}</b>: applies to every active student of that class.` : 'Applies to every active student of your class.'}</p>${isGlobal ? `<form id="cf"><label>Class</label><select name="u">${units.map(u => `<option value="${u.id}"${u.id === unitSel ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : '<form id="cf">'}<label>Title</label><input name="t" required placeholder="e.g. Foundation Week shirt">
       <label>Amount per student (₱)</label><input name="a" type="number" min="1" step="0.01" required inputmode="decimal"><label>Category</label><select name="cg"><option>Contribution</option><option>Event or activity fund</option><option>Donation</option><option>Fines</option></select><label>Fund</label><select name="fu">${fundOptions('')}</select><label>Due date (optional)</label><input name="d" type="date">
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" style="flex:1">Create</button><button type="button" class="btn ghost" id="cx">Cancel</button></div><div class="err" id="er"></div></form>`, (m, close) => {
       m.querySelector('#cx').onclick = close;
       m.querySelector('#cf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
-        try { await db(sb.from('v2_charges').insert({ id: uuid(), title: f.get('t').trim(), amount: +f.get('a'), due_on: f.get('d') || null, fund: f.get('fu') || null, category: f.get('cg') || 'Contribution', created_by_name: ctx.profile.full_name })); toast('Charge created'); close(); }
+        try { const chosen = f.get('u') || unitSel; await db(sb.from('v2_charges').insert(newChargeRow({ id: uuid(), title: f.get('t'), amount: f.get('a'), due: f.get('d'), fund: f.get('fu'), category: f.get('cg'), by: ctx.profile.full_name }, isGlobal, chosen))); if (isGlobal && chosen !== unitSel) { unitSel = chosen; sel = null; try { sessionStorage.setItem('sails-unit', unitSel); } catch { /* private window */ } } toast('Charge created'); close(); draw().catch(() => {}); }
         catch (x) { m.querySelector('#er').textContent = x.message; } };
     });
   }
