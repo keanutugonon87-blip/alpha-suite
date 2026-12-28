@@ -1,5 +1,6 @@
 -- v118: suspend and reactivate an officer account, and show when each account was last used.
--- NOT APPLIED. Written 28 Dec 2026; trial run (rolled back) is in supabase/tests/suspend_accounts_matrix.sql. Apply only after the owner says "Approve v118".
+-- APPLIED 28 Dec 2026 (owner: "approve v118"). Verified live read-only: 3 columns, 2 functions, 6 functions patched, anon cannot execute, 0 suspended accounts, 149 capabilities, 349 role rows, 0 temp accounts.
+-- Trial run (rolled back) is in supabase/tests/suspend_accounts_matrix.sql.
 -- Trial result (28 Dec 2026, live database, rolled back): only the SAILS President can suspend; self, another SAILS President account, a Pending account and an unknown account are refused;
 --   suspended account: v2_role null, not staff, whoami kind 'suspended', cannot edit its own suspension columns (blocked), role kept; reactivate restores role and access;
 --   second Mayor account refused ("at least one active Mayor"); suspended Treasurer loses month.close, regains it on reactivate; sign-in times President only (others blocked);

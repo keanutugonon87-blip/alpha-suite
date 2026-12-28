@@ -1,6 +1,6 @@
 # Suspend / reactivate accounts and last sign-in (v118)
 
-Status: written and trialled (rolled back) on 28 Dec 2026. NOT applied until the owner says "Approve v118". The Accounts screen works without it (the Suspend button explains that v118 is missing; sign-in lines stay hidden).
+Status: v118 APPLIED on 28 Dec 2026 (owner approved) after a rolled-back trial. If the database is ever restored from an older backup, the Accounts screen still works (the Suspend button says v118 is missing; sign-in lines stay hidden).
 
 Where: Accounts → Officers. Visible to the SAILS President only (the database checks again).
 
