@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, peso, fmtDate, fmtDateTime, toast, modal, skeleton, confirmDialog, printHTML, letterhead, FUNDS, fundLabel, ROLE_LABEL, downloadCSV, todayISO, resizeImage, blobToDataUrl } from '../core.js';
+import { buildReport, summaryLines, candidates, attendance, hasReport } from '../eventreport.js';
 import { amounts, stage, daysWaiting, waitText, sortQueue, exportRows, EXPORT_COLUMNS, missingForSend } from '../fundtrail.js';
 
 /* Fund Budget Requests.
@@ -161,6 +162,48 @@ export async function mountRequests(el, ctx) {
   }
 
 
+  /* ---- post-event report: totals only, for members (Blueprint v3, C4). Never lists who was paid, who paid, who was fined or who was absent. ---- */
+  async function eventReport(r, l) {
+    let events = [], members = 0;
+    try { events = await db(sb.from('v2_events').select('id,title,event_date,kind').eq('kind', 'event').order('event_date', { ascending: false }).limit(300)); } catch { events = []; }
+    try { members = (await db(sb.from('v2_members').select('id').eq('status', 'active'))).length; } catch { members = 0; }
+    const cands = candidates(events, r.activity_date);
+    let chosen = cands.length && cands[0].apart === 0 ? cands[0] : null, att = null;
+    const stateTag = { final: ['Approved liquidation', ''], review: ['Draft: the President has not approved the liquidation yet', 'warn'], none: ['No liquidation report yet', 'bad'] };
+    const paper = rep => {
+      const peso0 = n => peso(n);
+      return `<div class="sum"><div>Approved<b>${peso0(rep.budget.requested)}</b></div><div>Spent<b>${rep.budget.spent == null ? '–' : peso0(rep.budget.spent)}</b></div>`
+        + `<div>${rep.budget.over ? 'Over by' : 'Not spent'}<b>${rep.budget.spent == null ? '–' : peso0(rep.budget.over ? rep.budget.overBy : rep.budget.unspent)}</b></div>`
+        + (rep.attendance && rep.attendance.members ? `<div>Scanned in<b>${rep.attendance.present} of ${rep.attendance.members}</b></div>` : '') + `</div>`
+        + `<h2>Where the money went</h2>${rep.categories.length ? `<table><thead><tr><th>Category</th><th class="r">Expenses</th><th class="r">Total</th></tr></thead><tbody>${rep.categories.map(c => `<tr><td>${esc(c.category)}</td><td class="r">${c.count}</td><td class="r">${peso0(c.total)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No expenses to show.</p>'}`
+        + `<h2>In short</h2>${summaryLines(rep).map(t => `<p style="margin:4px 0">${esc(t)}</p>`).join('')}`
+        + (rep.audit ? `<p style="margin:4px 0">Audit opinion: ${esc(rep.audit)}.</p>` : '')
+        + `<p class="muted" style="margin-top:14px;font-size:.85em">Totals only. This report does not list who was paid, who paid, who was fined or who was absent.</p>`;
+    };
+    const make = () => buildReport({ req: r, liq: l, fundName: fundLabel(r.fund), event: chosen, att });
+    const head = rep => `${esc(rep.reqNo)} · ${esc(rep.title)}${rep.activityDate ? ' · ' + fmtDate(rep.activityDate) : ''} · ${esc(rep.fund)}`;
+    modal(`<h3>Post-event report</h3><div id="erh" class="muted" style="margin:-4px 0 8px"></div><div id="ert" style="margin-bottom:8px"></div>
+      <label class="muted" style="display:block;font-size:.85em">Attendance event (optional)</label>
+      <select id="ere" style="margin-bottom:10px"><option value="">Do not include attendance</option>${cands.map(e => `<option value="${e.id}"${chosen && chosen.id === e.id ? ' selected' : ''}>${esc(e.title)} · ${fmtDate(e.event_date)}${e.apart ? ` (${e.apart} day${e.apart > 1 ? 's' : ''} apart)` : ''}</option>`).join('')}</select>
+      <div id="erp" style="max-height:52vh;overflow:auto;font-size:.92rem"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn gold" id="erpr">Print / save PDF</button><button class="btn ghost" id="erx">Close</button></div>`, (m, close) => {
+      const draw2 = () => {
+        const rep = make(), [tl, tc] = stateTag[rep.state];
+        m.querySelector('#erh').innerHTML = head(rep); m.querySelector('#ert').innerHTML = `<span class="tag ${tc}">${esc(tl)}</span>`;
+        m.querySelector('#erp').innerHTML = `<style>#erp .sum{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}#erp .sum div{flex:1;min-width:96px;border:1px solid var(--line,#c9d8c9);border-left:4px solid #f2c200;border-radius:8px;padding:6px 10px;font-size:.8em}#erp .sum b{display:block;font-size:1.25em;margin-top:2px}#erp table{width:100%;border-collapse:collapse}#erp th,#erp td{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line,#d5e0d5)}#erp .r{text-align:right}</style>` + paper(rep).replace(/<h2>/g, '<h4 style="margin:12px 0 4px">').replace(/<\/h2>/g, '</h4>');
+      };
+      const setEvent = async id => {
+        chosen = cands.find(e => e.id === id) || null; att = null;
+        if (chosen) { try { att = attendance(await db(sb.from('v2_event_scans').select('member_id,kind').eq('event_id', chosen.id).limit(5000)), members); } catch { att = null; chosen = null; toast('Attendance could not be loaded', true); } }
+        draw2();
+      };
+      m.querySelector('#erx').onclick = close;
+      m.querySelector('#ere').onchange = e => setEvent(e.target.value);
+      m.querySelector('#erpr').onclick = () => { const rep = make(); printHTML('Post-event report ' + rep.reqNo, `${letterhead('Post-Event Report', `${rep.title}${rep.activityDate ? ' · ' + fmtDate(rep.activityDate) : ''}`)}${rep.final ? '' : '<p style="text-align:center;color:#8a6d00"><b>DRAFT: not final until the President approves the liquidation report.</b></p>'}${paper(rep)}`); };
+      setEvent(chosen ? chosen.id : '');
+    });
+  }
+
   /* ---- liquidation and audit report ---- */
   const needV25 = e => /relation|schema cache|does not exist|could not find|function/i.test(e.message || '') ? 'Run the v25 SQL in Supabase first (supabase/v25_liquidation_audit.sql).' : e.message;
   const CHECKS = [['receipts', 'Every expense has a receipt'], ['amounts', 'Amounts match the receipts and the records'], ['duplicates', 'No expense is counted twice'], ['approvals', 'The request and the expenses are approved']];
@@ -191,9 +234,10 @@ export async function mountRequests(el, ctx) {
         ${ctx.can('auditor') && st === 'approved' ? '<button class="btn gold" id="lu">Audit this report</button>' : ''}
         ${canFile && st === 'audited' ? '<button class="btn gold" id="lf">File it</button>' : ''}
         ${isMayor && l ? '<button class="btn ghost" id="ld">Delete report</button>' : ''}
-        <button class="btn ghost" id="pr">Print / save PDF</button><button class="btn ghost" id="cx">Close</button></div>`, (m, close) => {
+        <button class="btn ghost" id="pr">Print / save PDF</button>${hasReport(l) ? '<button class="btn ghost" id="er">Post-event report</button>' : ''}<button class="btn ghost" id="cx">Close</button></div>`, (m, close) => {
       const go = fn => () => { close(); fn(); };
       m.querySelector('#cx').onclick = close;
+      m.querySelector('#er')?.addEventListener('click', go(() => eventReport(r, l)));
       m.querySelector('#pr').onclick = () => printHTML('Liquidation ' + r.req_no, `${letterhead('Liquidation and Audit Report', `${r.req_no} · ${r.title}`)}${body}`);
       m.querySelector('#ls')?.addEventListener('click', go(() => liqSign(r, l, 'submit', { actual, left })));
       m.querySelector('#ld')?.addEventListener('click', async () => {
