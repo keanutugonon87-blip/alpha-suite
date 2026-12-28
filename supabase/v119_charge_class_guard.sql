@@ -1,5 +1,6 @@
 -- v119: a charge must name its class, only a real class section is allowed, and the class cannot change once money has been collected or an excuse recorded.
--- NOT APPLIED. Written 28 Dec 2026; trial (rolled back) in supabase/tests/charge_class_guard.sql. Apply only after the owner says "Approve v119".
+-- APPLIED 28 Dec 2026 (owner: "approve v119"; the first attempt timed out at the connector prompt and saved nothing, applied on the second). Verified live read-only: trigger a0_charge_class_guard before aa_fill_unit, function present, not executable by anon or signed-in users directly, 2 charges untouched, 149 capabilities, 349 role rows.
+-- Trial (rolled back) in supabase/tests/charge_class_guard.sql.
 -- Trial result (28 Dec 2026, live database, real row-level security, rolled back): SAILS Treasurer with no class refused; with 1-Bravo or 1-Alpha saved under that class; the SAILS department row and an unknown id refused;
 --   class change allowed on a charge with no collections; refused on "Siglakas" (21 collections) and on a charge with an excuse; closing and amount edits still work; a Class Treasurer with no class given lands in the own class,
 --   is refused for another class; the Mayor still cannot add charges; the 2 existing charges are untouched.
