@@ -1,6 +1,6 @@
 import { studentSearch, sb, db, watch, esc, toast, modal, ROLE_LABEL, ROLES, fmtDateTime, fmtDate, confirmDialog, initials } from '../core.js';
 import { pushState, enablePush, disablePush } from '../push.js';
-import { roleHistory, rolesOverview, eraseConfirmed } from '../acctlogic.js';
+import { roleHistory, rolesOverview, eraseConfirmed, signinInfo, suspendedLine, canSuspend } from '../acctlogic.js';
 
 const ROLE_INFO = {
   mayor: 'Full control. Approves entries, closes periods, manages accounts.',
@@ -31,6 +31,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 export async function mountAccounts(el, ctx) {
   const ALLOWED = ctx.mode === 'class' ? ['class_secretary', 'class_treasurer', 'marshall'] : ROLES.filter(r => r !== 'sails_president');   // a Class Mayor manages only his class officers
   const isMayor = ctx.can('mayor'), canAlert = ctx.can('mayor', 'vp_internal', 'vp_external');
+  const canManage = ctx.can('mayor') && ctx.mode === 'pres';   // suspend, reactivate and sign-in times: the SAILS President (the database checks it again)
   let tab = 'people', pstate = 'unsupported', af = { who: '', table: '', from: '', to: '', page: 0 };
   if (canAlert) pstate = await pushState();
 
@@ -46,6 +47,22 @@ export async function mountAccounts(el, ctx) {
     modal(`<h3>Role history</h3><p class="muted" style="margin:0 0 8px">${esc(p.full_name)} · now ${esc(ROLE_LABEL[p.role] || p.role)}</p>
       <div class="card">${h ? h.map(x => `<div class="row"><div class="m"><b>${esc(x.text)}</b><small>${fmtDateTime(x.at)}</small></div></div>`).join('') || '<p class="empty">No role change has been recorded for this account.</p>' : '<p class="empty">The role history could not be loaded.</p>'}</div>
       <button class="btn ghost" id="x" style="width:100%;margin-top:12px">Close</button>`, (m, close) => { m.querySelector('#x').onclick = close; });
+  }
+  /* Suspend keeps the account, its role and its history; the person simply has no access until the SAILS President reactivates it. */
+  function suspendModal(p) {
+    modal(`<h3>Suspend this account?</h3><p class="muted">${esc(p.full_name)} (${esc(p.email)}) will lose all access right away: no screens, no actions. Their role (${esc(ROLE_LABEL[p.role] || p.role)}), name and history stay. You can reactivate the account at any time and the same role comes back.</p>
+      <label for="sn">Reason (optional, shown to you only)</label><input id="sn" maxlength="200" autocomplete="off" placeholder="For example: term ended, phone lost">
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn danger" id="sy" style="flex:1">Suspend account</button><button class="btn ghost" id="sx">Cancel</button></div><div class="err" id="er"></div>`, (m, close) => {
+      m.querySelector('#sx').onclick = close;
+      m.querySelector('#sy').onclick = async e => { e.target.disabled = true;
+        try { await db(sb.rpc('v2_set_account_suspended', { p_user: p.user_id, p_suspend: true, p_note: m.querySelector('#sn').value.trim() || null })); toast('Account suspended'); close(); draw().catch(() => {}); }
+        catch (x) { m.querySelector('#er').textContent = /function|schema cache/i.test(x.message) ? 'Suspending is not switched on in the database yet (v118).' : x.message; e.target.disabled = false; } };
+    });
+  }
+  async function reactivate(p) {
+    if (!await confirmDialog(`${p.full_name} (${p.email}) will get access back as ${ROLE_LABEL[p.role] || p.role}.`, { ok: 'Reactivate', title: 'Reactivate this account?' })) return;
+    try { await db(sb.rpc('v2_set_account_suspended', { p_user: p.user_id, p_suspend: false, p_note: null })); toast('Account reactivated'); draw().catch(() => {}); }
+    catch (x) { toast(x.message, true); }
   }
   async function remove(p, pending) {
     if (!pending) { if (!await typedConfirm(p)) return; try { await db(sb.rpc('v2_delete_account', { p_user: p.user_id })); toast('Account deleted'); } catch (e) { toast(/function|schema cache/i.test(e.message) ? 'Delete is not switched on in the database yet.' : e.message, true); } return; }
@@ -92,6 +109,7 @@ export async function mountAccounts(el, ctx) {
   async function draw() {
     const people = await db(sb.from('v2_profiles').select('*').order('created_at'));
     const links = new Map(); if (tab === 'people' && canAlert) (await sb.rpc('v2_officer_links').then(r => r.data || [], () => [])).forEach(l => links.set(l.user_id, l));
+    const signins = new Map(); if (tab === 'people' && canManage) (await sb.rpc('v2_account_signins').then(r => r.error ? [] : r.data || [], () => [])).forEach(x => signins.set(x.user_id, x));   // empty until the v118 SQL is run
     const canAudit = ctx.can('mayor', 'auditor', 'vp_internal', 'vp_external');
     let audit = [], hasNext = false;
     if (tab === 'audit' && canAudit) {
@@ -126,9 +144,11 @@ export async function mountAccounts(el, ctx) {
       <h3 class="sec">Officers (${active.length})</h3>
       <div class="card">${active.map(p => `<div class="row stk"><div class="lead"><span class="ini">${esc(initials(p.full_name))}</span><div class="m"><b>${esc(p.full_name)}</b><small>${esc(p.email)}</small>
           <small>Joined ${fmtDate(p.created_at)}${changed(p) ? ` · role changed ${fmtDate(p.updated_at)}` : ''} · <a href="#" data-rh="${p.user_id}">role history</a></small>
+          ${p.suspended_at ? `<small><span class="tag bad">Suspended</span> ${esc(suspendedLine(p, fmtDate))}</small>` : ''}
+          ${canManage && signinInfo(signins.get(p.user_id)) ? `<small>${esc(signinInfo(signins.get(p.user_id)).text)}${signinInfo(signins.get(p.user_id)).quiet && !p.suspended_at ? ' <span class="tag warn">quiet 60+ days</span>' : ''}</small>` : ''}
           ${canAlert ? `<small>${links.get(p.user_id) ? `Student: ${esc(links.get(p.user_id).member_name)} · ${links.get(p.user_id).has_pin ? 'PIN set' : 'no PIN yet'}` : 'Not linked to a student record'}${isMayor ? ` · <a href="#" data-ln="${p.user_id}">${links.get(p.user_id) ? 'change' : 'link'}</a>` : ''}</small>` : ''}</div></div>
         <div class="acts">${isMayor && p.user_id !== ctx.profile.user_id && ALLOWED.includes(p.role)
-          ? `<select data-u="${p.user_id}" data-prev="${p.role}" aria-label="Role">${ALLOWED.map(r => `<option value="${r}"${p.role === r ? ' selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>${ctx.mode === 'pres' ? `<button class="btn danger sm" data-del="${p.user_id}">Remove</button>` : ''}`
+          ? `<select data-u="${p.user_id}" data-prev="${p.role}" aria-label="Role">${ALLOWED.map(r => `<option value="${r}"${p.role === r ? ' selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>${canManage && p.suspended_at ? `<button class="btn gold sm" data-react="${p.user_id}">Reactivate</button>` : canManage && canSuspend(p, ctx.profile.user_id) ? `<button class="btn ghost sm" data-sus="${p.user_id}">Suspend</button>` : ''}${ctx.mode === 'pres' ? `<button class="btn danger sm" data-del="${p.user_id}">Remove</button>` : ''}`
           : `<span class="tag ok">${ROLE_LABEL[p.role]}${p.user_id === ctx.profile.user_id ? ' (you)' : ''}</span>`}</div></div>`).join('')}</div>`
       : tab === 'roles' ? `<p class="muted" style="margin:0 2px 10px">Who holds each role, so access can be checked at a glance. A role is changed from the Accounts tab and every change is kept in the role history. New sign-ups have no access until they are approved.</p>
         <div class="card">${rolesOverview(active, ROLES.filter(r => ALLOWED.includes(r) || active.some(p => p.role === r)), r => ROLE_LABEL[r] || r, ROLE_INFO).map(o => `<div class="row stk"><div class="m"><b>${esc(o.label)} <span class="tag ${o.count ? 'ok' : ''}">${o.count} ${o.count === 1 ? 'person' : 'people'}</span></b>
@@ -159,6 +179,8 @@ export async function mountAccounts(el, ctx) {
     el.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => review(by(b.dataset.rv)));
     el.querySelectorAll('[data-rj]').forEach(b => b.onclick = () => remove(by(b.dataset.rj), true));
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => remove(by(b.dataset.del), false));
+    el.querySelectorAll('[data-sus]').forEach(b => b.onclick = () => suspendModal(by(b.dataset.sus)));
+    el.querySelectorAll('[data-react]').forEach(b => b.onclick = () => reactivate(by(b.dataset.react)));
     el.querySelectorAll('select[data-u]').forEach(s => s.onchange = async () => {
       const p = by(s.dataset.u), to = s.value;
       if (!await confirmDialog(`${p.full_name} (${p.email}) will change from ${ROLE_LABEL[p.role]} to ${ROLE_LABEL[to]}.\n${ROLE_INFO[to] || ''}`, { ok: 'Change role', title: 'Change role?' })) return draw();

@@ -122,11 +122,20 @@ function pendingScreen(root, p) {
   return () => clearInterval(iv);
 }
 
+function suspendedScreen(root, p) {
+  root.innerHTML = `<div class="auth"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><h2 style="margin:10px 0">Account suspended</h2>
+    <div class="card"><p>Signed in as <b>${esc(p.email)}</b>.</p><p class="muted">This account has been suspended, so it has no access for now. Nothing was deleted. Please ask the SAILS President. This page updates by itself when the account is reactivated.</p><button class="btn ghost" id="out" style="width:100%">Sign out</button></div></div>`;
+  root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
+  const iv = setInterval(async () => { try { const n = await getProfile(); if (n && !n.suspended_at) location.reload(); } catch { /* keep waiting */ } }, 15000);
+  return () => clearInterval(iv);
+}
+
 export async function renderStaff(root, tabId) {
   let p;
   try { p = await getProfile(); }
   catch (e) { root.innerHTML = `<div class="auth"><div class="card"><b>Couldn't reach the database.</b><p class="muted">${esc(e.message)}</p><button class="btn" id="r">Retry</button></div></div>`; root.querySelector('#r').onclick = () => location.reload(); return; }
   if (!p) return void authScreen(root);
+  if (p.suspended_at) return suspendedScreen(root, p);
   if (p.role === 'pending') return pendingScreen(root, p);
   // The SAILS President account runs the President Desk. The server knows the real role; the screens reuse the Mayor's President Desk.
   const realPres = p.role === 'sails_president';

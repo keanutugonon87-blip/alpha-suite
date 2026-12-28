@@ -23,3 +23,19 @@ export function settingChanges(audit, key = r => r) {
 }
 const SETTING = { pay_note: 'Payment note', require_login: 'Require sign-in', auto_nudge: 'Automatic reminders', expense_second_approval: 'Second approval amount' };
 export const settingLabel = k => SETTING[k] || String(k || 'a setting').replace(/_/g, ' ');
+
+/* Sign-in text for one account (President only). `rec` is { last_sign_in_at, last_active_at } from v2_account_signins, or undefined when the database does not have it yet.
+   "Last active" can be newer than "last signed in" because phones stay signed in for weeks. An account quiet for 60 days or more is flagged. */
+const rel = (t, now) => { const s = (now - Date.parse(t)) / 1000; if (!Number.isFinite(s)) return ''; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; const d = Math.round(s / 86400); return d < 60 ? d + (d === 1 ? ' day ago' : ' days ago') : Math.round(d / 30) + ' months ago'; };
+export function signinInfo(rec, now = Date.now()) {
+  if (!rec) return null;
+  const si = rec.last_sign_in_at || null, act = rec.last_active_at || si;
+  if (!si && !act) return { text: 'Never signed in', quiet: false, never: true };
+  const quiet = (now - Date.parse(act)) / 86400000 >= 60;
+  const sameDay = si && act && Math.abs(Date.parse(act) - Date.parse(si)) < 86400000;
+  return { text: `Last active ${rel(act, now)}${si && !sameDay ? ` · last sign-in ${rel(si, now)}` : ''}`, quiet, never: false };
+}
+
+/* Suspended accounts: the line shown under the name, and who may be suspended from the screen (the database enforces the same rules). */
+export const suspendedLine = (p, fmt = x => x) => p && p.suspended_at ? `Suspended ${fmt(p.suspended_at)}${p.suspended_by_name ? ' by ' + p.suspended_by_name : ''}${p.suspend_note ? ': ' + p.suspend_note : ''}` : '';
+export const canSuspend = (p, selfId) => !!p && p.user_id !== selfId && !['pending', 'sails_president'].includes(p.role) && !p.suspended_at;
