@@ -1,4 +1,4 @@
--- v120: inspection checklist. NOT YET APPLIED (waiting for the owner's "Approve v120").
+-- v120: inspection checklist. APPLIED 29 Dec 2026 (owner: "Approve V120").
 -- Owner answers 28 Dec 2026:
 --   1. The SAILS General Marshal chooses the requirements when opening an inspection (all ticked by default); the list is saved with that inspection.
 --   2. A pass is recorded only by Scan: each scanned card is saved as "checked", with what failed. The bulk Inspect list stays failures-only.

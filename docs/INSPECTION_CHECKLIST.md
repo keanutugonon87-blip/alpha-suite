@@ -1,6 +1,6 @@
 # Inspection checklist (v120)
 
-Status: built 29 Dec 2026. The database update `supabase/v120_inspection_checklist.sql` has passed its rolled-back trial (`supabase/tests/inspection_checklist.sql`) and **is not applied until the owner says "Approve v120"**. Until then the app works as before (no list, no check marks).
+Status: built 29 Dec 2026. The database update `supabase/v120_inspection_checklist.sql` passed its rolled-back trial (`supabase/tests/inspection_checklist.sql`) and was **applied 29 Dec 2026** after "Approve V120".
 
 ## What it does
 - **Opening.** The SAILS General Marshal ticks the requirements when opening an inspection (all ticked by default; the list is the same 13 grooming and uniform standards Scan already uses). The list is saved with that inspection.
