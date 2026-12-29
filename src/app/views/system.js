@@ -48,6 +48,8 @@ export async function mountSystem(el, ctx) {
     const verdict = !su ? '' : !nopin.length ? ['ok', 'Ready: everyone has a PIN.'] : pct >= 80 ? ['warn', `Almost: ${nopin.length} student${nopin.length === 1 ? '' : 's'} would be locked out.`] : ['bad', `Not yet: ${nopin.length} of ${su.length} would be locked out.`];
     let ls = null, guests = [];
     if (canSee) { ls = await sb.rpc('v2_login_stats').then(r => r.data || null, () => null); if (ls) guests = await sb.rpc('v2_guest_list').then(r => r.data || [], () => []); }
+    const isPres = ctx.profile.real === 'sails_president';   // only the SAILS President sets the school year
+    const ayv = isPres ? await sb.from('v2_settings').select('value').eq('key', 'academic_year').maybeSingle().then(r => r.data?.value || '', () => '') : '';
     let cfg = [];
     if (isMayor) cfg = settingChanges(await sb.from('v2_audit').select('at,actor_name,action,table_name,new_row,old_row').eq('table_name', 'v2_settings').order('at', { ascending: false }).limit(8).then(r => r.data || [], () => []), settingLabel);
     if (h) note = h.pay_note || '';
@@ -90,6 +92,9 @@ export async function mountSystem(el, ctx) {
       ${sec ? `<h3 class="sec">Sign-in security</h3><div class="card pad"><div class="grid"><div class="stat ${sec.locked_now.length ? '' : 'gold'}"><small>Locked now</small><b>${sec.locked_now.length}</b></div><div class="stat"><small>Wrong tries (24 h)</small><b>${sec.fails_24h}</b></div><div class="stat"><small>PIN resets (7 d)</small><b>${sec.resets_7d}</b></div></div>
         ${sec.locked_now.length ? `<div style="margin-top:10px">${sec.locked_now.map(l => `<div class="row"><div class="m"><b>${esc(l.name)}</b><small>Locked until ${fmtDateTime(l.until)} · ${l.fails} wrong tries</small></div><span class="tag bad">Locked</span></div>`).join('')}<p class="muted" style="font-size:.85rem">A locked student can wait, or the SAILS Treasurer or Mayor can reset their PIN in the Students tab. If it was not them, reset the PIN and tell them.</p></div>` : ''}
         <details style="margin-top:10px"><summary>Recent sign-in activity</summary>${sec.recent.length ? sec.recent.map(r => `<div class="row"><div class="m"><b>${esc(r.name)}</b><small>${esc(EV[r.event] || r.event)} · ${ago(r.at)}</small></div></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</details></div>` : ''}
+      ${isPres ? `<h3 class="sec">School year</h3><div class="card pad"><form id="ayf"><label for="ayv">Shown under the title in every officer’s header</label>
+        <div style="display:flex;gap:8px"><input id="ayv" name="v" value="${esc(ayv)}" maxlength="11" placeholder="2026–2027" inputmode="numeric" style="max-width:160px"><button class="btn gold sm">Save</button></div>
+        <small class="muted">${ayv ? `Showing A.Y. ${esc(ayv)}. Leave it empty and save to hide it.` : 'Not set, so nothing is shown. Type a school year like 2026–2027.'}</small></form></div>` : ''}
       ${isMayor && h ? `<h3 class="sec">Rules</h3><div class="card pad">
         <div class="row" style="border:0;padding-top:0"><div class="m"><b>Automatic due-date reminders</b><small>Sends the reminder to students who owe, 2 days before a charge is due and on the day. Daily at 9 AM.</small></div>
           <select id="an" style="width:auto"><option value="off"${h.auto_nudge === 'on' ? '' : ' selected'}>Off</option><option value="on"${h.auto_nudge === 'on' ? ' selected' : ''}>On</option></select></div>
@@ -108,6 +113,9 @@ export async function mountSystem(el, ctx) {
     el.querySelector('#pn')?.addEventListener('submit', async e => { e.preventDefault();
       try { await db(sb.rpc('v2_set_setting', { p_key: 'pay_note', p_value: new FormData(e.target).get('v') || '' })); toast('Saved. Students will see it on My Status.'); }
       catch (x) { toast(NEED_SQL(x) ? 'Not switched on in the database yet. Run the v4 SQL.' : x.message, true); } });
+    el.querySelector('#ayf')?.addEventListener('submit', async e => { e.preventDefault();
+      try { await db(sb.rpc('v2_set_setting', { p_key: 'academic_year', p_value: new FormData(e.target).get('v') || '' })); toast('Saved'); draw().catch(() => {}); }
+      catch (x) { toast(/Unknown setting/.test(x.message || '') ? 'The school year is not switched on in the database yet (v122).' : x.message, true); } });
     el.querySelector('#cr')?.addEventListener('click', async () => { const txt = REMIND(nopin.map(m => m.name)); try { await navigator.clipboard.writeText(txt); toast('Reminder copied. Paste it in the group chat.'); } catch { modal(`<h3>Reminder</h3><textarea rows="8" readonly>${esc(txt)}</textarea><button class="btn ghost" id="x" style="width:100%;margin-top:10px">Close</button>`, (m, c) => { m.querySelector('#x').onclick = c; }); } });
     el.querySelector('#ps')?.addEventListener('click', () => signupSheet().catch(x => toast(x.message, true)));
     el.querySelector('#rl')?.addEventListener('change', async e => {

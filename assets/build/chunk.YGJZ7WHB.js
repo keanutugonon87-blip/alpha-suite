@@ -1,0 +1,1 @@
+var n="sails-handoff";function o(e,t){try{sessionStorage.setItem(n,JSON.stringify({tab:e,q:t}))}catch{}}function s(e){try{let t=JSON.parse(sessionStorage.getItem(n)||"null");if(t&&t.tab===e)return sessionStorage.removeItem(n),String(t.q||"")}catch{}return""}export{o as a,s as b};

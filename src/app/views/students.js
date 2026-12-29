@@ -1,4 +1,5 @@
 import { sb, db, watch, esc, toast, modal, skeleton, uuid, confirmDialog, peso } from '../core.js';
+import { takeHandoff } from '../handoff.js';
 import { exportXLSX } from '../xlsx.js';
 import { showMemberCards, makeQRCodes } from '../qr.js';
 
@@ -6,7 +7,7 @@ export async function mountStudents(el, ctx) {
   const canEdit = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary'), canQR = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'secretary'].includes(ctx.profile.role), canMake = canQR, canPin = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'treasurer'].includes(ctx.profile.role);   // PIN reset: the SAILS President, VP Internal, VP External and SAILS Treasurer (database rule members.pin_reset, v116); never the Class Mayor
   // QR cards: only the SAILS President, VP Internal, VP External and Secretary (enforced in the database too, v76)
   const canCollect = !!ctx.collects;
-  let q = '', rows = [], pins = new Map(), owes = new Map();
+  let q = takeHandoff('students'), rows = [], pins = new Map(), owes = new Map();   // a search result can open this screen with a name typed in
   el.innerHTML = skeleton(6);
 
   function paint() {
