@@ -4,6 +4,7 @@ import { exportXLSX } from '../xlsx.js';
 import { scanLoop, showReceipt } from '../qr.js';
 import { openFollowup, photoData, savePhoto, needV100 } from './followup.js';
 import { NOTE_MAX, WRITE_ROLES, canAssign, dueState, followLine, cleanNote } from '../followup.js';
+import { checkable as allRequirements, requirementsFor, pickedRequirements, checkRow, needsV120 } from '../inspchecklist.js';
 
 const FINE = 25;
 const ordinal = n => { const r = n % 100; if (r >= 11 && r <= 13) return n + 'th'; return n + (['th','st','nd','rd'][n % 10] || 'th'); };
@@ -134,9 +135,24 @@ export async function mountWatch(el, ctx) {
 
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; try { localStorage.setItem(TK, tab); } catch { /* ignore */ } draw(); });
     const qi = el.querySelector('#q'); if (qi) { qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; draw().then(() => { const n = el.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); }); }; }
-    el.querySelector('#iop')?.addEventListener('click', async () => {
-      const note = await askText('Open inspection', 'What is being inspected?', { ok: 'Open', placeholder: 'e.g. Uniform inspection, Block Alpha' }); if (!note) return;
-      try { await db(sb.rpc('v2_inspection_open', { p_note: note })); toast('Inspection opened. The SAILS President and the Class Mayors were notified.'); draw().catch(() => {}); } catch (e) { toast(e.message || 'Could not open', true); }
+    el.querySelector('#iop')?.addEventListener('click', () => {
+      const reqs = allRequirements(standards);
+      modal(`<h3>Open inspection</h3><form id="f"><label for="in">What is being inspected?</label><input id="in" maxlength="120" autocomplete="off" placeholder="e.g. Uniform inspection, Block Alpha">
+        <label style="margin-top:12px">What will be checked</label><p class="muted" style="margin:0 0 6px">Scan asks about these requirements. Untick any this inspection does not cover. <span id="rc"></span></p>
+        <div class="card" id="rq" style="max-height:38vh;overflow:auto">${reqs.map(x => `<label class="row" style="cursor:pointer;gap:10px;align-items:center"><input type="checkbox" value="${x.id}" checked style="width:auto;flex:none"><span class="m"><b>${esc(x.title)}</b></span></label>`).join('') || '<p class="muted" style="padding:10px">No requirements yet. Add standards first.</p>'}</div>
+        <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" id="go" style="flex:1">Open inspection</button><button type="button" class="btn ghost" id="cx">Cancel</button></div><div class="err" id="er"></div></form>`, (m, close) => {
+        const note = m.querySelector('#in'), boxes = () => [...m.querySelectorAll('#rq input:checked')].map(b => b.value);
+        const sync = () => { const n = boxes().length; m.querySelector('#rc').textContent = `${n} of ${reqs.length} ticked.`; m.querySelector('#go').disabled = !n || note.value.trim().length < 3; };
+        m.querySelectorAll('#rq input').forEach(b => b.onchange = sync); note.oninput = sync; sync(); note.focus();
+        m.querySelector('#cx').onclick = close;
+        m.querySelector('#f').onsubmit = async e => { e.preventDefault(); const go = m.querySelector('#go'); go.disabled = true; const picked = pickedRequirements(boxes(), standards);
+          try {
+            let plain = false;
+            try { await db(sb.rpc('v2_inspection_open', { p_note: note.value.trim(), p_requirements: picked })); }
+            catch (x) { if (!needsV120(x)) throw x; await db(sb.rpc('v2_inspection_open', { p_note: note.value.trim() })); plain = true; }   // v120 is not applied yet: open without a checklist
+            close(); toast(plain ? 'Inspection opened without a checklist (the database update v120 is not applied yet).' : 'Inspection opened. The SAILS President and the Class Mayors were notified.'); draw().catch(() => {});
+          } catch (x) { m.querySelector('#er').textContent = x.message || 'Could not open'; go.disabled = false; } };
+      });
     });
     el.querySelector('#icl')?.addEventListener('click', async () => {
       if (!await confirmDialog('The SAILS President and the Class Mayors will be notified.', { ok: 'Close inspection', title: 'Close inspection?' })) return;
@@ -148,7 +164,7 @@ export async function mountWatch(el, ctx) {
       ${isGM ? '<button class="btn gold" id="go" style="width:100%">Open inspection</button>' : ''}<button class="btn ghost" id="cx" style="width:100%;margin-top:8px">Close</button>`, (m, close) => {
       m.querySelector('#cx').onclick = close; const g = m.querySelector('#go'); if (g) g.onclick = () => { close(); el.querySelector('#iop')?.click(); }; });
     el.querySelector('#insp')?.addEventListener('click', () => gated ? closedNotice() : inspect(members, standards));
-    el.querySelector('#qri')?.addEventListener('click', () => gated ? closedNotice() : scanInspect(members, standards));
+    el.querySelector('#qri')?.addEventListener('click', () => gated ? closedNotice() : scanInspect(members, standards, insp));
     el.querySelector('#csv')?.addEventListener('click', async () => {
       const counted2 = viol.filter(v => !['awaiting_approval', 'rejected'].includes(v.status));
       const byM = {}; counted2.forEach(v => { const o = byM[v.member_id] ||= { total: 0, open: 0 }; o.total++; if (v.status !== 'resolved') o.open++; });
@@ -238,13 +254,21 @@ export async function mountWatch(el, ctx) {
        2 Category - tap what the student failed
        3 Finalize - check the report, then submit
      Attendance (flag ceremony, inspection, event log in/out) is on the Attendance tab. */
-  function scanInspect(members, standards) {
+  function scanInspect(members, standards, insp) {
     const act = members.filter(x => x.status === 'active'), byId = Object.fromEntries(act.map(x => [x.id, x]));
-    const checkable = standards.filter(x => !x.kind && !ATT.test(x.title));       // grooming and uniform standards only
+    const checkable = requirementsFor(insp, standards);       // the requirements this inspection chose when it was opened (all grooming and uniform standards for an older one)
+    let noChecks = !insp || !insp.id;                       // the checklist needs v120; without it Scan works as before
     let stage = 'scan', pending = null, busy = false, last = '', lastAt = 0, lastOk = false, dateV = todayISO(), noteV = '', photoFile = null;
     const checked = new Set(), hist = []; let nFail = 0;
     const status = canApprove ? 'pending' : 'awaiting_approval';
     const write = async (mid, sid, d, note) => { const id = uuid(), res = await safeWrite('v2_violations', { id, member_id: mid, standard_id: sid, occurred_on: d, reported_by: `${r} ${name}`, status, ...(note ? { note } : {}) }); return { id, queued: res.queued }; };
+    /* every scanned student is saved as checked, with what failed (the Inspect list stays failures-only). A problem here never blocks the violation itself. */
+    const saveCheck = async (mid, failedIds) => {
+      if (noChecks) return null;
+      const id = uuid();
+      try { await safeWrite('v2_inspection_checks', checkRow({ id, inspectionId: insp.id, memberId: mid, failed: failedIds, at: navigator.onLine ? undefined : new Date().toISOString() })); return id; }
+      catch (x) { if (needsV120(x)) { noChecks = true; return null; } if (!/already checked/i.test(x.message || '')) toast('Saved, but the check mark was not: ' + (x.message || 'error'), true); return null; }
+    };
     const peso1 = n => '₱' + Number(n).toLocaleString('en-PH');
     const m = modal(`<div class="scn full">
       <div class="scn-h"><b>Scan inspection</b><span class="steps" id="stp"></span><button type="button" class="x" id="sx" aria-label="Close">✕</button></div>
@@ -278,7 +302,7 @@ export async function mountWatch(el, ctx) {
         g.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { bad.has(b.dataset.f) ? bad.delete(b.dataset.f) : bad.add(b.dataset.f); catPane(); });
         $('#bk').onclick = () => { pending = null; noteV = ''; photoFile = null; say('Cancelled. Scan the next card.'); go('scan'); };
         $('#nx').onclick = () => go('fin');
-        $('#ps').onclick = () => { const mid = pending.id, nm = pending.name; noteV = ''; photoFile = null; checked.add(mid); hist.unshift({ label: `${nm} · passed`, undo: async () => { checked.delete(mid); } }); pending = null; say(`${nm} passed. Scan the next card.`, 'ok'); go('scan'); };
+        $('#ps').onclick = async () => { $('#ps').disabled = true; const mid = pending.id, nm = pending.name; noteV = ''; photoFile = null; const cid = await saveCheck(mid, []); checked.add(mid); hist.unshift({ label: `${nm} · passed`, undo: async () => { if (cid) await db(sb.from('v2_inspection_checks').delete().eq('id', cid)); checked.delete(mid); } }); pending = null; say(`${nm} passed. Scan the next card.`, 'ok'); go('scan'); };
       }
       /* stage 3: check and submit */
       function finPane() {
@@ -295,8 +319,9 @@ export async function mountWatch(el, ctx) {
           try { const pic = photoFile ? await photoData(photoFile) : null; let offline = false;
             for (const sid of bad) { const w = await write(mid, sid, dateV, note); ids.push(w.id); offline = offline || w.queued; }
             if (pic) { if (offline) skipped = ' The photo was not saved (no signal). Add it later with Follow-up.'; else { try { for (const id of ids) await savePhoto(id, pic); } catch (x) { skipped = ' The photo was not saved: ' + needV100(x); } } }
+            const cid = await saveCheck(mid, [...bad]);
             noteV = ''; photoFile = null; checked.add(mid); nFail++;
-            hist.unshift({ label: `${nm} · ${bad.size} failed`, undo: async () => { for (const id of ids) await db(sb.from('v2_violations').delete().eq('id', id)); checked.delete(mid); nFail--; } });
+            hist.unshift({ label: `${nm} · ${bad.size} failed`, undo: async () => { for (const id of ids) await db(sb.from('v2_violations').delete().eq('id', id)); if (cid) await db(sb.from('v2_inspection_checks').delete().eq('id', cid)); checked.delete(mid); nFail--; } });
             pending = null; say(`Report submitted for ${nm}.${skipped} Scan the next card.`, skipped ? 'warn' : 'ok'); go('scan'); draw().catch(() => {}); }
           catch (x) { toast(x.message, true); $('#ok').disabled = false; } };
       }
@@ -315,6 +340,7 @@ export async function mountWatch(el, ctx) {
       el.addEventListener('scan', e => onRaw(e.detail));           // lets a test or a hardware scanner feed codes without the camera
       $('#un').onclick = async () => { const h = hist.shift(); if (!h) return; try { await h.undo(); say('Undone: ' + h.label, 'warn'); draw().catch(() => {}); } catch (x) { toast(x.message, true); hist.unshift(h); } scanPane(); };
       $('#pkb').onclick = pickList; $('#sx').onclick = close; say('Violations: scan a student’s card.'); go('scan');
+      if (!noChecks) db(sb.from('v2_inspection_checks').select('member_id').eq('inspection_id', insp.id)).then(rows => { rows.forEach(x => checked.add(x.member_id)); if (stage === 'scan') scanPane(); }).catch(x => { if (needsV120(x)) noChecks = true; });   // students already checked in this inspection (by you) are not asked again
       scanLoop(el, $('#sv'), onRaw, stream => { const tr = stream.getVideoTracks()[0]; if (tr?.getCapabilities?.().torch) { const b = $('#tc'); b.hidden = false; let on = false; b.onclick = () => { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); b.classList.toggle('on', on); }; } })
         .then(() => {}, e => say('Camera unavailable (' + (e.message || e) + '). Use “Can’t scan? Pick”.', 'bad'));
       $('#sv').addEventListener('playing', () => say('Camera ready. Point at a student’s QR card.'));

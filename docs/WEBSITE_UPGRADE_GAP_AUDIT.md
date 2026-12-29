@@ -120,7 +120,7 @@ What the blueprint asks and where it stands:
 `supabase/v99_archive_history.sql`: one read-only function, with an undo line at the bottom.
 Status: v99 APPLIED live 7 Dec 2026. Checked afterwards: the function exists, runs as its owner, signed-in accounts can call it (the function itself refuses anyone but the Secretary, VP Internal and President) and anonymous visitors cannot.
 
-## Section 6.8 Inspection and Compliance: reports and finding follow-up DONE (v100 APPLIED); checklist per inspection still needs your decision
+## Section 6.8 Inspection and Compliance: reports and finding follow-up DONE (v100 APPLIED); checklist per inspection BUILT, waiting for v120 to be applied
 
 What "Inspection" is in this app: the SAILS General Marshal opens an inspection, Class and SAILS Marshals scan students' QR cards and record violations against the 17 standards (uniform, grooming and so on), then each finding goes through approval, a resolve request, VP approval and resolved. Open and close, current violators, history and fines were already built.
 
@@ -139,7 +139,7 @@ What "Inspection" is in this app: the SAILS General Marshal opens an inspection,
 - **Known limit, needs your decision:** the SAILS President can read violations but, under the existing database rules, cannot change them, so the President's Follow-up screen is read-only and the President cannot set a responsible person. Giving the President that power would take one more small database function (v101: an assign function that changes only the responsible person and date, and nothing else on the violation). Not built, because it is a database change.
 - Checked: two rolled-back trials (who may assign, forged names, unknown officer, past date, closed finding, status changes keep the assignment, note over 300, 3-photo limit, wrong file type, edit and delete refused, anonymous refused, audit has no photo), then the screens on phone and desktop in light and dark with mock data.
 
-Still not built: **checklist per inspection** (the requirements that were checked, so a "passed" requirement is recorded and not only the failures). It is a bigger change: an inspection gets a list of requirements and each scan records pass or fail. Tell me if you want it.
+**Checklist per inspection** is built and waits for the database update `supabase/v120_inspection_checklist.sql` (written 29 Dec 2026, trial passed and rolled back, **not applied until the owner says "Approve v120"**). See `docs/INSPECTION_CHECKLIST.md`.
 
 ## Section 6.9 Request Logs & Audit Trail: filters, paging and export DONE (no database change); richer context needs your decision
 

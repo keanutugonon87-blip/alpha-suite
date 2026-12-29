@@ -1,6 +1,7 @@
 import { sb, db, watch, esc, fmtDate, skeleton, toast } from '../core.js';
 import { buildReports, STAGES, exportRows, statusWord } from '../inspreport.js';
 import { overdueList, dueText, dueCounts } from '../followup.js';
+import { describeTotals, namesByClass, classRows, requirementRows, needsV120 } from '../inspchecklist.js';
 
 /* Inspection monitor for the SAILS President and the Class Mayor (also shown as a sub-tab of Watch).
    Notifications: every time the SAILS General Marshal opens or closes inspection.
@@ -31,7 +32,20 @@ export async function inspectionAlerts(uid) {
 export async function mountInspection(el, ctx) {
   const uid = ctx.profile.user_id || ctx.user?.id;
   let tab = 'notes', q = '', D = null, repOpen = null;
+  const CK = {};   // checklist of each inspection, loaded when its report is opened (needs v120)
+  const canNames = ctx.can('mayor');   // the list of who was checked: the SAILS President and the Class Mayor (the database enforces it)
   el.innerHTML = skeleton(4);
+
+  async function loadChecks(id) {
+    CK[id] = { state: 'loading' };
+    try {
+      const d = describeTotals(await db(sb.rpc('v2_inspection_check_totals', { p_inspection: id })), D.standards);
+      let names = null;
+      if (canNames && d.all.checked) names = namesByClass(await db(sb.from('v2_inspection_checks').select('member_id,unit_id,failed,checked_by_name,checked_at').eq('inspection_id', id).limit(2000)), D.members, D.standards);
+      CK[id] = { state: 'ready', d, names };
+    } catch (e) { CK[id] = { state: needsV120(e) ? 'none' : 'error', msg: e.message || 'error' }; }
+    if (repOpen === id && document.contains(el)) paint();
+  }
 
   async function exp(which) {
     try {
@@ -47,7 +61,7 @@ export async function mountInspection(el, ctx) {
             columns: [{ label: 'Requirement', key: 'title', width: 34 }, { label: 'Findings', key: 'n' }], rows: sm.byRequirement },
           { name: 'By classroom', title: 'Findings by classroom', columns: [{ label: 'Classroom', key: 'room', width: 24 }, { label: 'Students', key: 'students' }, { label: 'Findings', key: 'n' }], rows: sm.byRoom },
           { name: 'Findings', title: 'Every finding', columns: [{ label: 'Recorded', key: 'date', width: 14 }, { label: 'Student', key: 'name', width: 30 }, { label: 'Classroom', key: 'room', width: 18 }, { label: 'Requirement', key: 'title', width: 28 }, { label: 'Corrective action', key: 'status', width: 22 }, { label: 'Excused', key: 'excused' }, { label: 'Note', key: 'note', width: 34 }, { label: 'Must clear it', key: 'responsible', width: 22 }, { label: 'Clear by', key: 'due', width: 14 }],
-            rows: exportRows(rp.items, when, fmtDate) }] });
+            rows: exportRows(rp.items, when, fmtDate) }, ...await checklistSheets(rp.insp.id)] });
         db(sb.rpc('v2_log_export', { p_what: 'Inspection report', p_rows: sm.total })).catch(() => {});
       } else if (which === 'hist') {
         await exportXLSX({ filename: 'Alpha-Inspection-History.xlsx', by, sheets: [{ name: 'Violation history', title: 'Violation history', subtitle: 'Every approved violation, newest first',
@@ -64,6 +78,18 @@ export async function mountInspection(el, ctx) {
       }
       toast('Excel ready');
     } catch (e) { toast(e.message || 'Could not make the file', true); }
+  }
+  async function checklistSheets(id) {
+    if (!CK[id]) await loadChecks(id);
+    const c = CK[id]; if (c?.state !== 'ready' || !c.d.all.checked) return [];
+    const d = c.d, by = Object.fromEntries(d.classes.map(x => [x.unitId, x.unit]));
+    const sheets = [
+      { name: 'Checklist by requirement', title: 'Checklist by requirement', subtitle: `${d.all.checked} of ${d.all.students} students checked`, summary: [['Students checked', d.all.checked], ['Passed every requirement', d.all.passed]],
+        columns: [{ label: 'Requirement', key: 'title', width: 34 }, { label: 'Checked', key: 'checked' }, { label: 'Passed', key: 'passed' }, { label: 'Failed', key: 'failed' }, { label: 'Pass rate', key: 'pass' }], rows: requirementRows(d) },
+      { name: 'Checklist by class', title: 'Checklist by class', columns: [{ label: 'Class', key: 'unit', width: 20 }, { label: 'Students', key: 'students' }, { label: 'Checked', key: 'checked' }, { label: 'Coverage', key: 'cov' }, { label: 'Passed all', key: 'passed' }, { label: 'Failed some', key: 'failed' }, { label: 'Pass rate', key: 'pass' }], rows: classRows(d) }];
+    if (c.names) sheets.push({ name: 'Who was checked', title: 'Who was checked', subtitle: 'Students who failed are listed first', columns: [{ label: 'Class', key: 'unit', width: 16 }, { label: 'Student', key: 'name', width: 30 }, { label: 'Student ID', key: 'no', width: 14 }, { label: 'Result', key: 'res', width: 12 }, { label: 'Failed', key: 'failed', width: 40 }],
+      rows: Object.entries(c.names).flatMap(([u, l]) => l.map(x => ({ unit: by[u] || '', name: x.name, no: x.no, res: x.ok ? 'Passed' : 'Failed', failed: x.failed.join(', ') }))) });
+    return sheets;
   }
   async function load() {
     const [insp, members, units, standards, viol, ent] = await Promise.all([
@@ -85,7 +111,8 @@ export async function mountInspection(el, ctx) {
     const fineOf = v => { if (v.excuse_status === 'accepted') return 0; const s = std[v.standard_id]; if (s && s.fine) return Number(s.fine); return (num[v.id] || 0) >= 2 ? FINE : 0; };
     const rows = counted.map(v => { const m = mem[v.member_id]; return { ...v, name: m?.full_name || '?', no: m?.student_no || '', room: room(m), title: std[v.standard_id]?.title || 'Violation', fine: fineOf(v), paid: paid.has(v.id) }; });
     const items = viol.filter(v => !(std[v.standard_id]?.kind) && !ATT.test(std[v.standard_id]?.title || '')).map(v => { const m = mem[v.member_id]; return { id: v.id, created_at: v.created_at, status: v.status, member_id: v.member_id, name: m?.full_name || '?', room: room(m), title: std[v.standard_id]?.title || 'Violation', excused: v.excuse_status === 'accepted', note: v.note || '', assigned_name: v.assigned_name || '', due_on: v.due_on || null }; });
-    D = { insp, rows, items, ev: inspEvents(insp) };
+    D = { insp, rows, items, ev: inspEvents(insp), members, standards };
+    for (const i of insp) if (i.status === 'open') delete CK[i.id];   // an open inspection keeps changing, so its checklist is read again
     paint();
   }
 
@@ -126,8 +153,22 @@ export async function mountInspection(el, ctx) {
     const { reports: list, outside, outsideSum } = buildReports(D.insp, D.items);
     const num = (n, l) => `<div><small class="muted">${l}</small><div style="font-size:1.3rem;font-weight:700">${n}</div></div>`;
     const bar = (n, max) => `<span class="ir-bar" aria-hidden="true"><i style="width:${max ? Math.round(n / max * 100) : 0}%"></i></span>`;
+    const checklist = id => {
+      const c = CK[id];
+      if (!c || c.state === 'loading') return '<h4>Checklist</h4><p class="muted" style="margin:0">Loading…</p>';
+      if (c.state === 'none') return '';
+      if (c.state === 'error') return `<h4>Checklist</h4><p class="muted" style="margin:0">Could not load the checklist: ${esc(c.msg)}</p>`;
+      const d = c.d;
+      if (!d.all.checked) return `<h4>Checklist</h4><p class="muted" style="margin:0">${d.hasList ? 'No student was scanned as checked in this inspection.' : 'This inspection was opened before checklists, so it has no list of requirements.'}</p>`;
+      const pc = v => v == null ? '–' : v + '%';
+      return `<h4>Checklist</h4><p class="muted" style="margin:0 0 6px">${d.all.checked} of ${d.all.students} students checked (${pc(d.all.coveragePct)}). ${d.all.passed} passed every requirement (${pc(d.all.passPct)} of those checked). Only students who were scanned count as checked.</p>
+        <h4>Passed, by requirement</h4>${d.byRequirement.map(x => `<div class="ir-line"><span>${esc(x.title)} <small class="muted">· ${x.failed} failed</small></span>${bar(x.passed, x.checked)}<b>${pc(x.passPct)}</b></div>`).join('')}
+        <h4>Checked, by class</h4>${d.classes.filter(x => x.checked || x.students).map(x => `<div class="ir-line"><span>${esc(x.unit)} <small class="muted">· ${x.checked} of ${x.students} checked · ${x.passed} passed all</small></span>${bar(x.checked, x.students)}<b>${pc(x.coveragePct)}</b></div>`).join('')}
+        ${c.names ? `<h4>Who was checked</h4>${d.classes.filter(x => c.names[x.unitId]).map(x => `<details style="margin:4px 0"><summary><b>${esc(x.unit)}</b> <small class="muted">· ${c.names[x.unitId].length} checked, ${c.names[x.unitId].filter(n => !n.ok).length} failed</small></summary>
+          ${c.names[x.unitId].map(n => `<div class="ir-line"><span>${esc(n.name)}${n.failed.length ? ` <small class="muted">· ${esc(n.failed.join(', '))}</small>` : ''}</span><b>${n.ok ? '✓' : '✗'}</b></div>`).join('')}</details>`).join('')}` : ''}`;
+    };
     const detail = r => { const sm = r.sum, max = sm.byRequirement[0]?.n || 0;
-      return `<div class="ir-detail"><h4>${'Findings by requirement'}</h4>${sm.byRequirement.map(x => `<div class="ir-line"><span>${esc(x.title)}</span>${bar(x.n, max)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
+      return `<div class="ir-detail">${checklist(r.insp.id)}<h4>${'Findings by requirement'}</h4>${sm.byRequirement.map(x => `<div class="ir-line"><span>${esc(x.title)}</span>${bar(x.n, max)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
         <h4>Findings by classroom</h4>${sm.byRoom.map(x => `<div class="ir-line"><span>${esc(x.room)} <small class="muted">· ${x.students} student${x.students === 1 ? '' : 's'}</small></span>${bar(x.n, sm.byRoom[0].n)}<b>${x.n}</b></div>`).join('') || '<p class="muted">No findings.</p>'}
         <h4>Corrective action</h4>${STAGES.map(([k, l, d]) => `<div class="ir-line"><span title="${esc(d)}">${l}</span>${bar(sm.stages[k], sm.total)}<b>${sm.stages[k]}</b></div>`).join('')}
         ${sm.overdue ? `<p class="muted" style="margin:6px 0 0">${sm.overdue} finding${sm.overdue === 1 ? ' is' : 's are'} past the date set for clearing ${sm.overdue === 1 ? 'it' : 'them'}.</p>` : ''}
@@ -145,6 +186,7 @@ export async function mountInspection(el, ctx) {
   }
 
   function paint() {
+    if (tab === 'reports' && repOpen && !CK[repOpen]) loadChecks(repOpen);
     const unread = D.ev.filter(e => String(e.at) > readSeen(uid)).length;
     const T = [['notes', 'Notifications' + (unread ? ` (${unread})` : '')], ['now', 'Current violators'], ['hist', 'History'], ['fines', 'Fines'], ['reports', 'Reports']];
     el.innerHTML = `<div class="subtabs" role="tablist">${T.map(([id, l]) => `<button type="button" role="tab" aria-selected="${id === tab}" data-t="${id}">${esc(l)}</button>`).join('')}</div>
