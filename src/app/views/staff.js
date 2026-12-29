@@ -2,6 +2,8 @@ import { t, getLang, setLang } from '../i18n.js';
 import { sb, esc, ROLE_LABEL, getProfile, onSync, queueSize, flushQueue, setSync, modal, watch } from '../core.js';
 import { AREAS, AREA_ICON, GROUPS, resolveOldHub } from '../navareas.js';
 import { openAlerts, mountAlertBanner, noteWaiting, resetWaiting } from '../alerts.js';
+import { openNotifications, unreadTotal } from '../notifications.js';
+import { badgeText } from '../notifylogic.js';
 /* Each screen is loaded only when it is opened, so students (who never sign in) do not download the officer screens. */
 
 const ICON = {
@@ -208,7 +210,7 @@ export async function renderStaff(root, tabId) {
     const open = !shut.has(name) || items.some(t0 => t0.id === cur.id);
     return `<div class="grp${open ? '' : ' shut'}" data-g="${name}"><button class="gh" type="button" aria-expanded="${open}"><span>${name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="gb">${items.map(btn).join('')}</div></div>`; }).join('');
   root.innerHTML = `<div class="top"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><div class="t"><b>SAILS ’28</b><small>${esc(p.full_name)} · ${p.real ? ROLE_LABEL[p.real] : p.role === 'mayor' && mode === 'class' ? 'Class Mayor' : ROLE_LABEL[p.role]}</small></div>
-    <span class="chip" id="sync"><i></i><span>Live</span></span><button class="btn ghost sm" id="bell" aria-label="Alerts" title="Alerts">🔔</button><button class="btn ghost sm" id="lg" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button class="btn ghost sm" id="out">${t('signout')}</button></div>
+    <span class="chip" id="sync"><i></i><span>Live</span></span><button class="btn ghost sm" id="bell" aria-label="Alerts" title="Alerts" style="position:relative">🔔<i class="badge" id="bdn" hidden style="position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;font-size:.68rem;font-style:normal"></i></button><button class="btn ghost sm" id="lg" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button><button class="btn ghost sm" id="out">${t('signout')}</button></div>
     <div class="banner" id="bn" hidden></div><div class="banner alert-strip" id="alb" hidden></div><div class="banner navnote" id="nvn" hidden></div>
     <div class="shell${navCollapsed ? ' nav-c' : ''}"><nav class="tabs" aria-label="Sections"><button class="navtoggle" id="nt" type="button" aria-expanded="${navCollapsed ? 'false' : 'true'}" aria-label="Collapse or expand the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Hide menu</span></button>${navHtml}${extra.length ? `<button class="more${inMore ? ' on' : ''}" id="more" aria-haspopup="dialog" aria-label="More sections"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${inMore ? tabLabel(cur) : t('more')}</span></button>` : ''}</nav><main id="view"></main></div>`;
   const off = onSync((s, d, q) => {
@@ -221,7 +223,12 @@ export async function renderStaff(root, tabId) {
     if (n && !slim && moved && rd(NK2) !== '1') {
       n.innerHTML = 'The menu is now grouped by area. Nothing was removed: Class became Students and Members, Events, Discipline and Governance; Admin became Secretariat, Communications and Accounts and Settings; Money is now Finance. <button class="btn sm" type="button" id="nvok">Got it</button>';
       n.hidden = false; n.querySelector('#nvok').onclick = () => { wr(NK2, '1'); n.hidden = true; }; } }
-  root.querySelector('#bell').onclick = () => openAlerts();
+  // The bell: a notification centre once v121 is applied (with the unread number); until then it opens alert settings, as before
+  let notifOn = false;
+  const refreshBell = () => unreadTotal().then(n => { const b = root.querySelector('#bdn'), bell = root.querySelector('#bell'); notifOn = n !== null; if (!b || !bell) return;
+    b.hidden = !n; b.textContent = badgeText(n); bell.setAttribute('aria-label', !notifOn ? 'Alerts' : n ? `Notifications, ${n} unread` : 'Notifications'); bell.title = notifOn ? 'Notifications' : 'Alerts'; }).catch(() => {});
+  root.querySelector('#bell').onclick = () => notifOn ? openNotifications({ onChange: refreshBell }) : openAlerts();
+  refreshBell(); let stopBell = () => {}; try { stopBell = watch(['v2_notifications'], refreshBell) || stopBell; } catch { /* the number refreshes on the next visit */ }
   mountAlertBanner(root.querySelector('#alb')); const onAl = () => mountAlertBanner(root.querySelector('#alb')); document.addEventListener('sails-alerts', onAl);
   root.querySelector('#lg').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); location.reload(); };
   root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
@@ -252,5 +259,5 @@ export async function renderStaff(root, tabId) {
   catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Couldn't load ${cur.label}.</b><p class="muted">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Reload</button></div>`; }
   flushQueue();
   setTimeout(() => tabs.forEach(t => t.load().catch(() => {})), 2000);   // fetch the other screens in the background so they also open offline
-  return () => { document.removeEventListener('sails-alerts', onAl); off(); stop && stop(); typeof stopBadge === 'function' && stopBadge(); typeof stopHome === 'function' && stopHome(); };
+  return () => { document.removeEventListener('sails-alerts', onAl); off(); stop && stop(); typeof stopBadge === 'function' && stopBadge(); typeof stopHome === 'function' && stopHome(); typeof stopBell === 'function' && stopBell(); };
 }
