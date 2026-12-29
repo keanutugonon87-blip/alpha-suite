@@ -1,4 +1,4 @@
--- v122: academic-year setting for the header chip. NOT YET APPLIED (waiting for "Approve v122").
+-- v122: academic-year setting for the header chip. APPLIED 29 Dec 2026 (owner: "approve v122 and push").
 -- Owner answers 29 Dec 2026: the chip shows the year only (like "A.Y. 2026–2027"), set once by the SAILS President in Settings; hidden until it is set.
 -- This adds one allowed key, academic_year, to v2_set_setting: only the SAILS President (settings.write), a school year like 2026-2027 or 2026–2027
 -- where the second year follows the first, saved with an en dash; an empty value clears it. The change is written to the audit trail like require_login.

@@ -1,6 +1,6 @@
 # Header search and school-year chip
 
-Status: built 29 Dec 2026. The search needs no database change and works as soon as it is published. The school year needs `supabase/v122_academic_year.sql` (trial passed and rolled back; **not applied until the owner says "Approve v122"**). Until then the chip stays hidden and saving the year shows "not switched on yet".
+Status: built 29 Dec 2026 and published. The search needs no database change. The school year uses `supabase/v122_academic_year.sql`, **applied 29 Dec 2026** after a rolled-back trial. The chip stays hidden until the President sets the year in System › School year.
 
 ## Search (🔍 in the officer header)
 - Finds **screens** the person has (by name), **students** (name or Student ID) and **officers** (name or position). Type at least 2 letters.
