@@ -1,5 +1,5 @@
 -- v124: the Class Mayor has no money powers.
--- NOT APPLIED YET: owner approved on 30 Dec 2026 but the connector prompt timed out (nothing saved); to be retried when the owner is present.
+-- APPLIED 30 Dec 2026 (owner: "approve v124"; the first attempt timed out at the connector prompt and saved nothing, applied on the second); verified read-only on the live database.
 -- Owner (30 Dec 2026, option A): class money is not the Mayor's job. SAILS facilitates the money; the Class Treasurer only collects when the SAILS Treasurer directs it.
 -- Removed from the Class Mayor (role 'mayor'): charges.delete, entries.update, entries.approve, entries.second_approve, month.verify.
 -- Unchanged: the Mayor still reads the finance screens (finance.*, collections.view_unconfirmed) and keeps every non-money power.
