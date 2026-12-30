@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isGlobalRole, canManageCharges, pickClass, newChargeRow, isCollecting, collectStatus } from '../src/app/chargescope.js';
+import { isGlobalRole, canManageCharges, pickClass, newChargeRow, isCollecting, collectStatus, collectedBy, ALL_CLASSES, targetUnits } from '../src/app/chargescope.js';
 
 test('who manages charges', () => {
   assert.equal(canManageCharges({ role: 'treasurer' }, false), true);      // the SAILS Treasurer
@@ -42,4 +42,20 @@ test('a new charge is opened only when the SAILS Treasurer asks for it', () => {
   assert.equal(newChargeRow({ ...f, open: true }, true, 'u').collecting, true);
   assert.equal('collecting' in newChargeRow({ ...f, open: false }, true, 'u'), false);
   assert.equal('collecting' in newChargeRow({ ...f, open: true }, false, 'u'), false);   // never from a Class Treasurer's row
+});
+
+test('who collected how much on a charge (v126)', () => {
+  const r = collectedBy([
+    { amount: 50, recorded_by_name: 'Ana', status: 'approved' }, { amount: '50', recorded_by_name: 'Ana', status: 'approved' },
+    { amount: 100, recorded_by_name: 'Ben', status: 'approved' }, { amount: 70, recorded_by_name: 'Ben', status: 'voided' },
+    { amount: 5, recorded_by_name: null, status: 'approved' }, { amount: 9, recorded_by_name: 'Cy', status: 'rejected' }]);
+  assert.deepEqual(r, [{ name: 'Ana', receipts: 2, total: 100 }, { name: 'Ben', receipts: 1, total: 100 }, { name: 'Not recorded', receipts: 1, total: 5 }]);
+  assert.deepEqual(collectedBy(null), []);
+});
+
+test('"All classes" means every section', () => {
+  const sections = [{ id: 'a' }, { id: 'b' }];
+  assert.deepEqual(targetUnits(ALL_CLASSES, sections), ['a', 'b']);
+  assert.deepEqual(targetUnits('b', sections), ['b']);
+  assert.deepEqual(targetUnits('', sections), []);
 });

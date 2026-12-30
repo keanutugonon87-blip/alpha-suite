@@ -19,3 +19,18 @@ export function newChargeRow({ id, title, amount, due, fund, category, by, open 
   if (global && open) row.collecting = true;   // the SAILS Treasurer may open it straight away
   return row;
 }
+
+/* Who collected how much on one charge: one line per person who recorded payments, biggest total first. Voided and rejected entries do not count. */
+export function collectedBy(entries) {
+  const m = new Map();
+  for (const e of entries || []) {
+    if (!e || e.status === 'voided' || e.status === 'rejected') continue;
+    const name = String(e.recorded_by_name || '').trim() || 'Not recorded';
+    const r = m.get(name) || { name, receipts: 0, total: 0 };
+    r.receipts += 1; r.total += +e.amount || 0; m.set(name, r);
+  }
+  return [...m.values()].map(r => ({ ...r, total: Math.round(r.total * 100) / 100 })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
+/* The classes a new charge goes to: one class, or every section when the SAILS Treasurer picks "All classes". */
+export const ALL_CLASSES = '__all';
+export const targetUnits = (chosen, sections) => chosen === ALL_CLASSES ? (sections || []).map(u => u.id) : chosen ? [chosen] : [];

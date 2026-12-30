@@ -7,6 +7,9 @@
 - **Fines** are not affected: a fine payment is tied to a violation and is still recorded as before.
 - The database enforces it: `collections.open` (SAILS Treasurer only) is the only right that changes `collecting`; a guard trigger on `v2_entries` refuses a collection that does not point to an open charge of the same class.
 - Charges that were open before v125 were switched to collecting, so nothing stops on the day it goes live.
-- Not part of v125 (possible later): opening one collection for several classes at once, an alert to the Class Treasurer when a collection opens, a "who collected" report.
+## Follow-ups (v126 and app)
+- **All classes:** when the SAILS Treasurer makes a charge, the class list starts with "All classes". It creates one charge per class, all opened if "Open for collecting now" is ticked. **Open in all classes** / **Stop in all classes** switch every open charge with the same title and amount at once.
+- **Alerts (v126):** the person seated as treasurer of a class gets a notification (history and push) when a collection for that class opens or stops. Nothing is sent for maintenance changes or when `collecting` does not change.
+- **Collected by:** on a charge, a card lists who recorded payments, how many and how much (voided and rejected excluded). The Excel export has the same list on a second sheet.
 
 Files: `supabase/v125_collections_opened_by_sails_treasurer.sql`, `supabase/tests/collections_opened_by_treasurer.sql` (rolled-back test), `src/app/chargescope.js` (`isCollecting`, `collectStatus`), `src/app/views/balances.js`, `desk.js`, `treasury.js`.
