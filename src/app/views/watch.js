@@ -19,6 +19,7 @@ export async function mountWatch(el, ctx) {
   const r = ctx.profile.role, name = ctx.profile.full_name;
   const canReport = ctx.can('mayor','vp_internal','vp_external','secretary','marshall','general_marshal','dept_marshal');
   const canApprove = ctx.can('mayor','vp_internal','vp_external');
+  const canDecideExcuse = ctx.can('vp_internal','vp_external');   // v123: only the SAILS VPs accept or reject an excuse; the Class Mayor no longer does
   const canNote = ctx.can(...WRITE_ROLES) && ctx.profile.real !== 'sails_president', canAssignHere = canNote && canAssign(r, ctx.profile.real);   // the President can read violations but the database lets only the writing roles change them
   const TK = 'alpha-f-watch-tab', openSet = new Set();
   let tab = (() => { try { const t = localStorage.getItem(TK); return ['ledger', 'standing', 'standards', 'inspection'].includes(t) ? t : 'ledger'; } catch { return 'ledger'; } })(), q = '';
@@ -59,7 +60,7 @@ export async function mountWatch(el, ctx) {
       const s = std(v.standard_id);
       if (isCounted(v) && s?.fine && !paid.has(v.id) && v.excuse_status !== 'accepted' && ctx.collects) a.push(`<button class="btn gold sm" data-act="collect" data-id="${v.id}">Collect ${peso0(s.fine)}</button>`);
       if (isCounted(v) && !s?.kind && !v.excuse_status && canReport) a.push(`<button class="btn ghost sm" data-act="excuse" data-id="${v.id}">Excuse letter</button>`);
-      if (v.excuse_status === 'pending' && canApprove) a.push(`<button class="btn gold sm" data-act="review" data-id="${v.id}">Review excuse</button>`);
+      if (v.excuse_status === 'pending' && canDecideExcuse) a.push(`<button class="btn gold sm" data-act="review" data-id="${v.id}">Review excuse</button>`);
       if (canReport || canAssignHere) a.push(`<button class="btn ghost sm" data-act="follow" data-id="${v.id}">Follow-up</button>`);
       if (ctx.can('mayor')) a.push(`<button class="btn ghost sm" data-act="del" data-id="${v.id}">Delete</button>`);
       return a.join('');

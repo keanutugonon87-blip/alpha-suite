@@ -7,7 +7,7 @@ const CATS_IN = ['Contribution', 'Fines', 'Event or activity fund', 'Donation'];
 const CATS_OUT = ['Supplies', 'Printing', 'Event Expenses', 'Transportation', 'Snacks / Food', 'Other'];
 
 export async function mountTreasury(el, ctx) {
-  const canWrite = !!ctx.collects, isMayor = ctx.can('mayor'), isSailsT = ctx.profile.role === 'treasurer';
+  const canWrite = !!ctx.collects, classMayor = ctx.mode === 'class', isMayor = ctx.can('mayor') && !classMayor, isSailsT = ctx.profile.role === 'treasurer';
   const scanReady = ctx.profile.role === 'class_treasurer' ? sb.rpc('v2_my_scan_ok').then(r => r.error ? true : !!r.data, () => true) : Promise.resolve(true);   // a Class Treasurer scans only when the SAILS Treasurer allows it (v75)
   const scanBlocked = async () => { if (await scanReady) return false; toast('QR scanning is not switched on for you. Ask the SAILS Treasurer in Requests to the Treasurer.', true); location.hash = '#/staff/treqs'; return true; };
   const isGlobal = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'secretary', 'treasurer', 'auditor', 'pio', 'general_marshal'].includes(ctx.profile.role);   // SAILS officers pick the class they look at
@@ -48,7 +48,7 @@ export async function mountTreasury(el, ctx) {
     const coll = ok.filter(e => e.kind === 'collection').reduce((s, e) => s + +e.amount, 0), exp = ok.filter(e => e.kind === 'expense').reduce((s, e) => s + +e.amount, 0);
     const bal = +cur.opening_balance + coll - exp, pendingN = curE.filter(e => e.status === 'pending').length;
 
-    const canApprove = e => e.status === 'pending' && (needsSecond(e, limit) ? !ctx.collects && ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer') && e.recorded_by !== ctx.profile.user_id : isMayor);
+    const canApprove = e => e.status === 'pending' && (needsSecond(e, limit) ? !ctx.collects && !classMayor && ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary', 'treasurer') && e.recorded_by !== ctx.profile.user_id : isMayor);
     const hasConf = entries.some(e => 'confirmed_at' in e); entries.forEach(e => { e.hasConfCol = hasConf; });
     const isUnconf = e => e.kind === 'collection' && e.status === 'approved' && (e.source || 'manual') === 'manual' && !e.confirmed_at;
     const unc = hasConf ? entries.filter(isUnconf) : [], uncSum = unc.reduce((s, e) => s + +e.amount, 0), oldest = unc.reduce((m, e) => !m || e.occurred_at < m ? e.occurred_at : m, null);
@@ -165,7 +165,7 @@ export async function mountTreasury(el, ctx) {
     const cur = ymManila(new Date());
     const months = [...new Set([...entries.filter(e => e.status === 'approved').map(e => ymManila(e.occurred_at)), ...Object.keys(by), cur])].sort().reverse().slice(0, 12);
     const label = k => new Date(k + '-15T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-    const canCount = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor');
+    const canCount = !classMayor && ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor');   // v124: the Class Mayor no longer counts or verifies a month
     const rowFor = k => {
       const c = by[k], st = c ? c.status : 'open', bal = balanceAt(entries, periods, k);
       const tag = st === 'closed' ? '<span class="tag ok">closed 🔒</span>' : st === 'checked' ? '<span class="tag warn">counted</span>' : st === 'reopened' ? '<span class="tag bad">reopened</span>' : '<span class="tag">open</span>';

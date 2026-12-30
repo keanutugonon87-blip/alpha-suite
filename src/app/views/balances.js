@@ -4,7 +4,7 @@ import { percentPaid } from '../money.js';
 import { isGlobalRole, canManageCharges, pickClass, newChargeRow } from '../chargescope.js';
 
 export async function mountBalances(el, ctx) {
-  const canWrite = !!ctx.collects, canRemind = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor'), canWaive = ctx.profile.role === 'treasurer' || ctx.can('vp_internal', 'vp_external'), canUndo = ctx.profile.role === 'treasurer';   // the SAILS Treasurer and both SAILS VPs excuse a charge; only the SAILS Treasurer undoes one; the Class Mayor does neither
+  const canWrite = !!ctx.collects, canRemind = ctx.can('mayor', 'vp_internal', 'vp_external', 'treasurer', 'auditor'), canWaive = ctx.profile.role === 'treasurer' || ctx.profile.real === 'sails_president' || ctx.can('vp_internal', 'vp_external'), canUndo = ctx.profile.role === 'treasurer';   // the SAILS Treasurer, both SAILS VPs and the SAILS President excuse a charge (v123); only the SAILS Treasurer undoes one; the Class Mayor does neither
   const canCharge = canManageCharges(ctx.profile, ctx.collects), isGlobal = isGlobalRole(ctx.profile);   // the SAILS Treasurer adds, changes and closes charges for any class; the Class Treasurer for the own class
   let units = [], unitSel = (() => { try { return sessionStorage.getItem('sails-unit') || ''; } catch { return ''; } })();   // same class choice as the Treasury screen
   let sel = null, only = 'owing';

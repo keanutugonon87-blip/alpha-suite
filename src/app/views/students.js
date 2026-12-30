@@ -4,7 +4,7 @@ import { exportXLSX } from '../xlsx.js';
 import { showMemberCards, makeQRCodes } from '../qr.js';
 
 export async function mountStudents(el, ctx) {
-  const canEdit = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary'), canQR = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'secretary'].includes(ctx.profile.role), canMake = canQR, canPin = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'treasurer'].includes(ctx.profile.role);   // PIN reset: the SAILS President, VP Internal, VP External and SAILS Treasurer (database rule members.pin_reset, v116); never the Class Mayor
+  const canEdit = ctx.can('mayor', 'vp_internal', 'vp_external', 'secretary'), canQR = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'secretary'].includes(ctx.profile.role), canMake = canQR, canPin = ctx.profile.real === 'sails_president' || ['vp_internal', 'vp_external', 'treasurer', 'secretary'].includes(ctx.profile.role);   // PIN reset: the SAILS President, VP Internal, VP External, SAILS Treasurer and SAILS Secretary (database rule members.pin_reset, v116 + v123); never the Class Mayor
   // QR cards: only the SAILS President, VP Internal, VP External and Secretary (enforced in the database too, v76)
   const canCollect = !!ctx.collects;
   let q = takeHandoff('students'), rows = [], pins = new Map(), owes = new Map();   // a search result can open this screen with a name typed in
@@ -41,7 +41,7 @@ export async function mountStudents(el, ctx) {
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" style="flex:1">Save</button>${s && canQR ? '<button type="button" class="btn ghost" id="rv">Replace QR</button>' : ''}${s && canPin && pins.has(s.id) ? '<button type="button" class="btn ghost" id="rp">Reset PIN</button>' : ''}<button type="button" class="btn ghost" id="cx">Cancel</button></div><div class="err" id="er"></div></form>`, (m, close) => {
       m.querySelector('#cx').onclick = close;
       m.querySelector('#rv')?.addEventListener('click', async () => { if (!await confirmDialog('The old printed QR for this student will stop working. Their PIN is also cleared, so they set a new one with the new card.', { ok: 'Replace QR', title: 'Replace this QR code?' })) return;
-        try { await db(sb.from('v2_members').update({ token_version: s.token_version + 1 }).eq('id', s.id)); await sb.rpc('v2_reset_member_pin', { p_member: s.id }).then(() => {}, () => {}); toast('QR replaced — print a new card'); close(); load().catch(() => {}); } catch (e) { m.querySelector('#er').textContent = e.message; } });
+        try { await db(sb.rpc('v2_reset_member_pin', { p_member: s.id })); await db(sb.from('v2_members').update({ token_version: s.token_version + 1 }).eq('id', s.id)); toast('QR replaced — print a new card'); close(); load().catch(() => {}); } catch (e) { m.querySelector('#er').textContent = e.message; } });
       m.querySelector('#rp')?.addEventListener('click', async () => { if (!await confirmDialog('The student signs in with the QR card, then sets a new PIN. A locked PIN is unlocked too.', { ok: 'Reset PIN', title: `Reset ${s.full_name}'s PIN?` })) return;
         try { await db(sb.rpc('v2_reset_member_pin', { p_member: s.id })); toast('PIN reset'); close(); load().catch(() => {}); } catch (e) { m.querySelector('#er').textContent = e.message; } });
       m.querySelector('#sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
