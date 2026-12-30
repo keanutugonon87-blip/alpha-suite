@@ -1,6 +1,7 @@
 import { sb, db, watch, esc, peso, fmtDate, toast, modal, skeleton, safeWrite, uuid, confirmDialog, initials, todayISO } from '../core.js';
 import { findDuplicate } from '../money.js';
 import { scanMember, showReceipt } from '../qr.js';
+import { isCollecting } from '../chargescope.js';
 import { drawOverview } from './dash.js';
 
 /* Collection Desk (Treasurer and Mayor).
@@ -26,7 +27,7 @@ export async function mountDesk(el, ctx) {
   async function load() {
     const [members, charges, bal, periods, entries] = await Promise.all([
       db(sb.from('v2_members').select('id,full_name,student_no,section,status').order('full_name')),
-      db(sb.from('v2_charges').select('id,title,amount,fund,closed,due_on')),
+      db(sb.from('v2_charges').select('id,title,amount,fund,closed,due_on,collecting')).catch(() => db(sb.from('v2_charges').select('id,title,amount,fund,closed,due_on'))),   // before v125 there is no collecting column
       db(sb.rpc('v2_balances')),
       db(sb.from('v2_periods').select('id,status').eq('status', 'open')),
       db(sb.from('v2_entries').select('id,member_id,kind,amount,charge_id,status,occurred_at,payer_name,violation_id').neq('status', 'voided').order('occurred_at', { ascending: false }).limit(600)),
@@ -41,7 +42,7 @@ export async function mountDesk(el, ctx) {
 
   /* what each student still owes */
   function owedBy() {
-    const { members, charges, bal, entries, viol, stds } = data, open = new Set(charges.filter(c => !c.closed).map(c => c.id)), by = {};
+    const { members, charges, bal, entries, viol, stds } = data, open = new Set(charges.filter(isCollecting).map(c => c.id))   // v125: only collections the SAILS Treasurer opened, by = {};
     const add = (mid, it) => { (by[mid] ||= []).push(it); };
     bal.filter(b => open.has(b.charge_id) && !b.waived && +b.owed > 0).forEach(b => add(b.member_id, { kind: 'charge', id: b.charge_id, label: charges.find(c => c.id === b.charge_id)?.title || 'Charge', owed: +b.owed, charge: b.charge_id }));
     const paid = new Set(entries.filter(e => e.violation_id && e.status !== 'rejected').map(e => e.violation_id));
@@ -104,7 +105,7 @@ export async function mountDesk(el, ctx) {
   function collect(row) {
     const { cur, entries } = data;
     if (!cur) return toast('No open period. Open one in Treasury first.', true);
-    if (!row.items.length) return toast(`${row.m.full_name} owes nothing right now.`);
+    if (!row.items.length) return toast(data.charges.some(isCollecting) ? `${row.m.full_name} owes nothing right now.` : 'No collection is open. The SAILS Treasurer opens one first.');
     modal(`<h3>${esc(row.m.full_name)}</h3><p class="muted" style="margin:0 0 8px">Tick what is being paid now. Dues can be paid in part by lowering the amount. A fine is paid in full.</p>
       <div id="it">${row.items.map((i, n) => `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><label class="ck" style="flex:1;margin:0"><input type="checkbox" data-n="${n}" checked><span>${esc(i.label)}${i.when ? `<small>${fmtDate(i.when)}</small>` : ''}</span></label>
         <input data-a="${n}" type="number" min="0.01" max="${i.owed}" step="0.01" value="${i.owed}" inputmode="decimal" style="width:90px"${i.kind === 'fine' ? ' readonly' : ''}></div>`).join('')}</div>

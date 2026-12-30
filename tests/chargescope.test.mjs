@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isGlobalRole, canManageCharges, pickClass, newChargeRow } from '../src/app/chargescope.js';
+import { isGlobalRole, canManageCharges, pickClass, newChargeRow, isCollecting, collectStatus } from '../src/app/chargescope.js';
 
 test('who manages charges', () => {
   assert.equal(canManageCharges({ role: 'treasurer' }, false), true);      // the SAILS Treasurer
-  assert.equal(canManageCharges({ role: 'class_treasurer' }, true), true);  // the Class Treasurer (ctx.collects)
+  assert.equal(canManageCharges({ role: 'class_treasurer' }, true), false);  // v125: the Class Treasurer only collects
   for (const role of ['mayor', 'vp_internal', 'vp_external', 'secretary', 'auditor', 'pio', 'marshall']) assert.equal(canManageCharges({ role }, false), false, role);
   assert.equal(canManageCharges(null, false), false);
 });
@@ -24,4 +24,22 @@ test('a SAILS officer saves the chosen class; a Class Treasurer does not send on
   const f = { id: 'i', title: '  Shirt ', amount: '150', due: '', fund: '', category: '', by: 'T' };
   assert.deepEqual(newChargeRow(f, true, 'u-bravo'), { id: 'i', title: 'Shirt', amount: 150, due_on: null, fund: null, category: 'Contribution', created_by_name: 'T', unit_id: 'u-bravo' });
   assert.equal('unit_id' in newChargeRow(f, false, 'u-bravo'), false);
+});
+
+test('a collection is a charge the SAILS Treasurer opened (v125)', () => {
+  assert.equal(isCollecting({ closed: false, collecting: true }), true);
+  assert.equal(isCollecting({ closed: false, collecting: false }), false);   // not opened yet
+  assert.equal(isCollecting({ closed: true, collecting: true }), false);     // closed wins
+  assert.equal(isCollecting({ closed: false }), true);                        // database before v125 has no such field
+  assert.equal(isCollecting(null), false);
+  assert.equal(collectStatus({ closed: false, collecting: true }), 'Collecting');
+  assert.equal(collectStatus({ closed: false, collecting: false }), 'Not open yet');
+  assert.equal(collectStatus({ closed: true, collecting: false }), 'Closed');
+});
+
+test('a new charge is opened only when the SAILS Treasurer asks for it', () => {
+  const f = { id: 'i', title: 'Shirt', amount: '150', by: 'T' };
+  assert.equal(newChargeRow({ ...f, open: true }, true, 'u').collecting, true);
+  assert.equal('collecting' in newChargeRow({ ...f, open: false }, true, 'u'), false);
+  assert.equal('collecting' in newChargeRow({ ...f, open: true }, false, 'u'), false);   // never from a Class Treasurer's row
 });

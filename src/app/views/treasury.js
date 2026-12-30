@@ -2,6 +2,7 @@ import { studentSearch, fundLabel, fundOptions, FUNDS, sb, db, watch, esc, peso,
 import { ymManila, net as netOf, balanceAt, needsSecond, findDuplicate } from '../money.js';
 import { exportXLSX } from '../xlsx.js';
 import { scanMember, showReceipt } from '../qr.js';
+import { isCollecting } from '../chargescope.js';
 
 const CATS_IN = ['Contribution', 'Fines', 'Event or activity fund', 'Donation'];
 const CATS_OUT = ['Supplies', 'Printing', 'Event Expenses', 'Transportation', 'Snacks / Food', 'Other'];
@@ -245,10 +246,10 @@ export async function mountTreasury(el, ctx) {
     return out;
   }
   function entryForm(kind, cur, pre = {}) {
-    const cats = kind === 'collection' ? CATS_IN : CATS_OUT, openCharges = charges.filter(c => !c.closed);
+    const cats = kind === 'collection' ? CATS_IN : CATS_OUT, openCharges = charges.filter(ctx.collects ? isCollecting : c => !c.closed), needOpen = !!ctx.collects;   // v125: a Class Treasurer records only on a collection the SAILS Treasurer opened
     modal(`<h3>${kind === 'collection' ? 'Record collection' : 'Record expense'}</h3><form id="ef">
       ${kind === 'collection' ? `<label>Student</label><select name="member" required><option value="">Select…</option>${members.map(m => `<option value="${m.id}"${m.id === pre.member ? ' selected' : ''}>${esc(m.full_name)}</option>`).join('')}</select>
-        <label>Charge (optional)</label><select name="charge"><option value="">— none —</option>${openCharges.map(c => `<option value="${c.id}" data-amt="${c.amount}"${c.id === pre.charge ? ' selected' : ''}>${esc(c.title)} (${peso(c.amount)})</option>`).join('')}</select>`
+        <label>${needOpen ? 'Open collection' : 'Charge (optional)'}</label><select name="charge"${needOpen ? ' required' : ''}><option value="">${needOpen ? (openCharges.length ? 'Choose…' : 'No collection is open') : '— none —'}</option>${openCharges.map(c => `<option value="${c.id}" data-amt="${c.amount}"${c.id === pre.charge ? ' selected' : ''}>${esc(c.title)} (${peso(c.amount)})</option>`).join('')}</select>`
         : `${recentOut().length ? `<label>Recent</label><div class="chips" id="rx">${recentOut().map((r, n) => `<button type="button" data-rx="${n}">${esc(r.payer)} · ${esc(r.cat)}</button>`).join('')}</div>` : ''}${reqs.length ? `<label>Budget request (optional)</label><select name="request"><option value="">— none —</option>${reqs.map(x => `<option value="${x.id}" data-fund="${x.fund}" data-cat="${esc(x.category)}">${esc(x.req_no)} · ${esc(x.title)} (${peso(x.total)})</option>`).join('')}</select>` : ''}<label>Paid to / vendor</label><input name="payer" required>`}
       <div id="fw"><label>Fund</label><select name="fund">${fundOptions(pre.fund || '')}</select></div>
       <label>Category</label><select name="cat">${cats.map(c => `<option${c === pre.cat ? ' selected' : ''}>${c}</option>`).join('')}</select>
