@@ -1,5 +1,5 @@
 -- v125: a collection is a charge that the SAILS Treasurer has OPENED. The Class Treasurer only collects on open collections.
--- NOT APPLIED YET (needs the owner's "Approve v125").
+-- APPLIED 30 Dec 2026 (owner: "approve v125"); verified read-only on the live database.
 -- Owner (30 Dec 2026): "the Class Treasurer only collects once directed by the SAILS Treasurer. The SAILS Treasurer opens the collection, then the Class Treasurers
 -- scan the QR codes for it", like the General Marshal opens an inspection. Chosen: a charge with an open/close switch; scan QR with a manual pick as backup;
 -- the Class Treasurer loses creating/editing/deleting charges and free-form collections.
