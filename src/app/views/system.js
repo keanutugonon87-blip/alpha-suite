@@ -95,6 +95,7 @@ export async function mountSystem(el, ctx) {
       ${isPres ? `<h3 class="sec">School year</h3><div class="card pad"><form id="ayf"><label for="ayv">Shown under the title in every officer’s header</label>
         <div style="display:flex;gap:8px"><input id="ayv" name="v" value="${esc(ayv)}" maxlength="11" placeholder="2026–2027" inputmode="numeric" style="max-width:160px"><button class="btn gold sm">Save</button></div>
         <small class="muted">${ayv ? `Showing A.Y. ${esc(ayv)}. Leave it empty and save to hide it.` : 'Not set, so nothing is shown. Type a school year like 2026–2027.'}</small></form></div>` : ''}
+      ${isPres ? '<div id="retx"></div>' : ''}
       ${isMayor && h ? `<h3 class="sec">Rules</h3><div class="card pad">
         <div class="row" style="border:0;padding-top:0"><div class="m"><b>Automatic due-date reminders</b><small>Sends the reminder to students who owe, 2 days before a charge is due and on the day. Daily at 9 AM.</small></div>
           <select id="an" style="width:auto"><option value="off"${h.auto_nudge === 'on' ? '' : ' selected'}>Off</option><option value="on"${h.auto_nudge === 'on' ? ' selected' : ''}>On</option></select></div>
@@ -108,6 +109,7 @@ export async function mountSystem(el, ctx) {
         <h3 class="sec">Recent setting changes</h3><div class="card">${cfg.map(c => `<div class="row"><div class="m"><b>${esc(c.key)}</b><small>${esc(c.by)} · ${fmtDateTime(c.at)}</small></div></div>`).join('') || '<p class="empty">No setting has been changed yet.</p>'}</div>
         <h3 class="sec">Officer handover</h3><div class="card pad"><p class="muted" style="margin:0 0 8px">Work through this when a new set of officers takes over. Your ticks are saved on this phone only.</p>
           ${HANDOVER.map(([k, txt]) => `<label class="row" style="border:0;cursor:pointer;align-items:flex-start;gap:10px"><input type="checkbox" data-h="${k}"${ticks[k] ? ' checked' : ''} style="width:auto;margin-top:4px"><span>${esc(txt)}</span></label>`).join('')}</div>` : ''}`;
+    if (isPres) import('./retention.js').then(m => m.mountRetention(el.querySelector('#retx'), ctx)).catch(() => {});
     el.querySelectorAll('[data-h]').forEach(c => c.onchange = () => { ticks[c.dataset.h] = c.checked; try { localStorage.setItem('alpha-handover', JSON.stringify(ticks)); } catch { /* ignore */ } });
 
     el.querySelector('#pn')?.addEventListener('submit', async e => { e.preventDefault();
