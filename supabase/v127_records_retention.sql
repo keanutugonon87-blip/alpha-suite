@@ -1,5 +1,5 @@
 -- v127: records retention for former students (Philippine Data Privacy Act, RA 10173).
--- Trial: PASSED (rolled back, all checks) on 31 Dec 2026. NOT APPLIED YET (needs the owner's "Approve v127").
+-- APPLIED 31 Dec 2026 (owner approved v127). Rolled-back trial passed first (all checks).
 -- Owner (30 Dec 2026): keep a student's records 2 years after they leave, then review. The President is reminded 6 and 3 months before to print hard copies of ALL records
 -- (financial statements, students' statements of account, other records) and document it. Nothing is deleted automatically: the President approves each batch.
 -- Covers student details and the photos a student sent (ticket photos, excuse images). Money, receipts and violation evidence are NOT removed here.

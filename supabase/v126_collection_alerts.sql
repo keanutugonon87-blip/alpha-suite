@@ -1,5 +1,5 @@
 -- v126: alert the Class Treasurer when a collection opens or stops.
--- NOT APPLIED YET (needs the owner's "Approve v126").
+-- APPLIED 31 Dec 2026 (owner approved v126). Rolled-back trial passed first.
 -- Owner (30 Dec 2026) picked the collection follow-ups. This is the database part: when the SAILS Treasurer opens a collection, the people seated as the
 -- treasurer of that class get a notification (history + push, through the existing v2__directive_push helper). Stopping or closing it sends a "stopped" alert.
 -- The other follow-ups (open for all classes at once, "who collected" report) are app-only.
