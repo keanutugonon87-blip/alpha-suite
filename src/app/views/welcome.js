@@ -17,7 +17,7 @@ function pages() {
     { icon: '⚓', h: L('What is SAILS ’28?', 'Unsa ang SAILS ’28?'),
       p: [L('SAILS ’28 is the SAILS Governance System of Batch 28 at PIT-COMED. It runs the organization’s funds and calendar in one place, so the officers and every student work from the same records.',
             'Ang SAILS ’28 mao ang SAILS Governance System sa Batch 28 sa PIT-COMED. Gidumala niini ang pondo ug kalendaryo sa organisasyon sa usa ka lugar, aron parehas ang rekord nga gigamit sa mga officer ug sa matag estudyante.'),
-          L('Every student gets a personal dashboard. It shows only your own balance, payments, violations and requests, along with the class funds, announcements and the calendar.', 'Ang matag estudyante adunay personal nga dashboard. Ang imong balanse, bayad, paglapas ug hangyo ra ang makita, uban sa pondo sa klase, pahibalo ug kalendaryo.')] },
+          L('Every student gets a personal dashboard. It shows only your own balance, payments, violations and requests, along with how much the class contributed, announcements and the calendar.', 'Ang matag estudyante adunay personal nga dashboard. Ang imong balanse, bayad, paglapas ug hangyo ra ang makita, uban sa pondo sa klase, pahibalo ug kalendaryo.')] },
     { icon: '🔍', h: L('Why it exists', 'Ngano naa kini'),
       p: [L('The money belongs to the class, so every student has the right to know where it goes. Before, you had to ask around and hope the answer was right.',
             'Ang kuwarta iya sa klase, busa ang matag estudyante adunay katungod nga mahibaw-an kung asa kini gigamit. Kaniadto, mangutana pa ug mag-asa nga husto ang tubag.'),

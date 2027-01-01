@@ -1,5 +1,6 @@
 // SAILS Help Desk AI ("Timon"). Answers from the guide the page sends plus the live PUBLIC facts below. It never reads private records.
 // Deploy with "Verify JWT" OFF (visitors use it). Secrets: GEMINI_API_KEY (required), GEMINI_MODEL (optional, tried first).
+const FUND_WORD: Record<string, string> = { class: 'Class contribution (how much the class itself contributed)', sails: 'SAILS initiatives', campus: 'Campus wide initiatives', batch: 'Batch project', none: 'Not assigned to a fund', '': 'Not assigned to a fund' };
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info',
@@ -78,7 +79,7 @@ async function liveFacts(): Promise<string> {
     const L: string[] = [];
     if (o) L.push(`- Open period: ${String(o.name ?? '').slice(0, 60)} (opening balance ${php(o.opening_balance)}, collected ${php(o.collections_total)}, spent ${php(o.expenses_total)})`);
     for (const x of past.slice(0, 5)) L.push(`- Closed: ${String(x?.name ?? '').slice(0, 60)}: collected ${php(x?.collections_total)}, spent ${php(x?.expenses_total)}, closing balance ${php(x?.closing_balance)}`);
-    for (const f of funds.slice(0, 6)) L.push(`- Fund ${String(f?.fund ?? '').slice(0, 30)}: collected ${php(f?.collected)}, spent ${php(f?.spent)}`);
+    for (const f of funds.slice(0, 6)) L.push(`- ${FUND_WORD[String(f?.fund ?? '')] ?? String(f?.fund ?? '').slice(0, 30)}: collected ${php(f?.collected)}, spent ${php(f?.spent)}`);
     if (L.length) out.push('PUBLIC TREASURY SUMMARY (the same totals shown on the public page; quote only these numbers, never estimate):\n' + L.join('\n'));
   }
   live = { at: Date.now(), text: out.join('\n\n').slice(0, 7000) };

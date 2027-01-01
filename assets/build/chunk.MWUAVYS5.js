@@ -1,4 +1,4 @@
-import{a as w,b as Y}from"./chunk.4Z643JRH.js";import{f as n}from"./chunk.3SQFD5J6.js";import"./chunk.TJDW353Z.js";import"./chunk.RUCQ2ZRG.js";var E={minutes:"Minutes",resolution:"Resolution",letter_out:"Letter"},K=(e,a)=>String(e??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").replace(/\r\n?/g,`
+import{a as w,b as Y}from"./chunk.VGIEG64Y.js";import{f as n}from"./chunk.3SQFD5J6.js";import"./chunk.TJDW353Z.js";import"./chunk.RUCQ2ZRG.js";var E={minutes:"Minutes",resolution:"Resolution",letter_out:"Letter"},K=(e,a)=>String(e??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").replace(/\r\n?/g,`
 `).slice(0,a);function z(e){let a=String(e??""),t=a.search(/^[ \t]*DRAFT_KIND:/im);if(t<0)return{text:a,draft:null};let l=/^[ \t]*END_DRAFT[ \t]*$/im.exec(a.slice(t)),i=a.slice(t,l?t+l.index:void 0),u=l?a.slice(t+l.index+l[0].length):"",k=(/^[ \t]*DRAFT_KIND:[ \t]*([a-z_]+)/im.exec(i)||[])[1],I=K((/^[ \t]*DRAFT_TITLE:[ \t]*(.+)$/im.exec(i)||[])[1]||"",120).trim(),M=i.search(/^[ \t]*DRAFT_BODY:/im),y=M<0?"":K(i.slice(M).replace(/^[ \t]*DRAFT_BODY:[ \t]*\n?/i,""),3e3).replace(/\n{3,}/g,`
 
 `).trim(),x=(a.slice(0,t)+u).replace(/\n{3,}/g,`

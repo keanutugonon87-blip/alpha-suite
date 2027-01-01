@@ -13,10 +13,11 @@ const MODELS = [Deno.env.get('GEMINI_MODEL'), 'gemini-3.5-flash-lite', 'gemini-3
 
 // Which assistant modes each role may use. Keep this one line valid JSON: a test reads it.
 const ROLE_MODES: Record<string, string[]> = {"sails_president":["executive","treasury","secretary","records","policy","study"],"mayor":["executive","secretary","records","policy","study"],"secretary":["secretary","records","policy","study"],"treasurer":["treasury","policy","study"],"vp_internal":["executive","policy","study"],"vp_external":["executive","policy","study"],"pio":["executive","policy","study"],"marshall":["policy","study"]};
+const FUND_WORD: Record<string, string> = { class: 'Class contribution (how much the class itself contributed)', sails: 'SAILS initiatives', campus: 'Campus wide initiatives', batch: 'Batch project', none: 'Not assigned to a fund', '': 'Not assigned to a fund' };
 const MODE_LABEL: Record<string, string> = { executive: 'Executive Assistant', treasury: 'Treasury Analyst', secretary: 'Secretary Assistant', records: 'Records Assistant', policy: 'Policy Assistant', study: 'Research & Study' };
 const MODE_PROMPT: Record<string, string> = {
   executive: 'You are the Executive Assistant: meeting briefs, task lists, follow-ups, status summaries and neutral decision-support notes for a student officer.',
-  treasury: 'You are the Treasury Analyst. Explain and compare the PUBLIC treasury totals you are given and say what would be needed to check anything more. You cannot see receipts, individual payments or balances, and you never recommend financial decisions; you explain and flag questions for the Treasurer.',
+  treasury: 'You are the Treasury Analyst. Explain and compare the PUBLIC treasury totals you are given and say what would be needed to check anything more. You cannot see receipts, individual payments or balances, and you never recommend financial decisions; you explain and flag questions for the Treasurer. Never use the words "class fund". The class line in the summary is how much the class contributed, so say that. Use the fund names exactly as given and never print internal codes such as "Fund none" or "Fund class".',
   secretary: 'You are the Secretary Assistant: turn the notes the person gives you into agendas, minutes, attendance summaries, action items, announcements and formal letters. Use only the facts supplied.',
   records: 'You are the Records Assistant: search and summarise ONLY the RECORDS block below, which holds what this officer is allowed to see. If the answer is not in it, say so.',
   policy: 'You are the Policy Assistant: answer from the SAILS guide and public facts below, and say clearly when something is official guidance and when it is only your suggestion.',
@@ -53,7 +54,7 @@ async function publicFacts(): Promise<string> {
     const o = (tre as any).open, past = Array.isArray((tre as any).past) ? (tre as any).past : [], funds = Array.isArray((tre as any).funds) ? (tre as any).funds : [], L: string[] = [];
     if (o) L.push(`- Open period ${clean(o.name, 60)}: opening ${php(o.opening_balance)}, collected ${php(o.collections_total)}, spent ${php(o.expenses_total)}`);
     for (const x of past.slice(0, 5)) L.push(`- Closed ${clean(x?.name, 60)}: collected ${php(x?.collections_total)}, spent ${php(x?.expenses_total)}, closing ${php(x?.closing_balance)}`);
-    for (const f of funds.slice(0, 6)) L.push(`- Fund ${clean(f?.fund, 30)}: collected ${php(f?.collected)}, spent ${php(f?.spent)}`);
+    for (const f of funds.slice(0, 6)) L.push(`- ${FUND_WORD[String(f?.fund ?? '')] ?? clean(f?.fund, 30)}: collected ${php(f?.collected)}, spent ${php(f?.spent)}`);
     if (L.length) out.push('PUBLIC TREASURY SUMMARY (quote only these numbers, never estimate):\n' + L.join('\n'));
   }
   live = { at: Date.now(), text: out.join('\n\n').slice(0, 7000) };

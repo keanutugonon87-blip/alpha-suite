@@ -1,0 +1,1 @@
+import{a,b,c}from"./chunk.UVYEYU5P.js";import"./chunk.VGIEG64Y.js";import"./chunk.3SQFD5J6.js";import"./chunk.TJDW353Z.js";import"./chunk.RUCQ2ZRG.js";export{a as RULES_VERSION,c as renderWelcome,b as rulesAccepted};

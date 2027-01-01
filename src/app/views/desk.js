@@ -42,7 +42,7 @@ export async function mountDesk(el, ctx) {
 
   /* what each student still owes */
   function owedBy() {
-    const { members, charges, bal, entries, viol, stds } = data, open = new Set(charges.filter(isCollecting).map(c => c.id))   // v125: only collections the SAILS Treasurer opened, by = {};
+    const { members, charges, bal, entries, viol, stds } = data, open = new Set(charges.filter(isCollecting).map(c => c.id)), by = {};   // v125: only collections the SAILS Treasurer opened
     const add = (mid, it) => { (by[mid] ||= []).push(it); };
     bal.filter(b => open.has(b.charge_id) && !b.waived && +b.owed > 0).forEach(b => add(b.member_id, { kind: 'charge', id: b.charge_id, label: charges.find(c => c.id === b.charge_id)?.title || 'Charge', owed: +b.owed, charge: b.charge_id }));
     const paid = new Set(entries.filter(e => e.violation_id && e.status !== 'rejected').map(e => e.violation_id));
