@@ -1,5 +1,5 @@
 -- v129: a student's statement of account counts only the charges of the student's own class.
--- NOT APPLIED YET (needs the owner's "Approve v129").
+-- APPLIED 1 Jan 2027 (owner approved v129). Rolled-back trial passed first.
 -- Found 1 Jan 2027: v2_self_statement listed every charge of every class in "Still owed". With one class (1-Alpha) nothing shows; once 1-Bravo and the others open
 -- collections, an Alpha student would see Bravo's charges as owed. v2_self_check (the "what I owe" card) already filters by class; the statement now does the same.
 -- Every charge has a class already (v2_charges.unit_id is NOT NULL and the aa_fill_unit trigger fills it), so the "or c.unit_id is null" part is only a safety net. Payments are unchanged. Grants are unchanged (create or replace keeps them).
