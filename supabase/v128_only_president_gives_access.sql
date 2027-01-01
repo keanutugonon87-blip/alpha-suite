@@ -1,5 +1,5 @@
 -- v128: only the SAILS President gives access to the app, including linking class officers to students.
--- NOT APPLIED YET (needs the owner's "Approve v128").
+-- APPLIED 1 Jan 2027 (owner approved v128). Rolled-back trial passed first.
 -- Owner (1 Jan 2027): "Remove the Class Mayor and the VP Internal from linking class officers, and only the President has the access."
 -- Already true before v128 (checked on the live database): giving or changing a role needs accounts.manage, which only sails_president has (trigger v2_profile_role_guard).
 -- What v128 changes: linking or unlinking an officer account to a student (v2_link_officer / v2_unlink_officer) now needs officers.link_any, and only sails_president has it.
