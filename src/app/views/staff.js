@@ -42,7 +42,6 @@ const TABS = [
   { id: 'treqs', label: 'Requests to Treasurer', load: () => import('./treqs.js').then(m => m.mountTreqs), roles: ['class_treasurer', 'treasurer', 'auditor', 'mayor'] },
   { id: 'batches', label: 'Cash batches', load: () => import('./batches.js').then(m => m.mountBatches), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'auditor', 'mayor'] },
   { id: 'statements', label: 'Statements', load: () => import('./statements.js').then(m => m.mountStatements), roles: ['class_treasurer', 'treasurer', 'vp_internal', 'vp_external', 'auditor', 'mayor'] },
-  { id: 'mayorfunds', label: 'Mayor fund requests', load: () => import('./classup.js').then(m => m.mountClassUp), roles: ['treasurer'] },
   { id: 'classup', label: 'Class Mayors', load: () => import('./classup.js').then(m => m.mountClassUp), roles: ['vp_internal'] },
   { id: 'vp', label: 'VP Desk', load: () => import('./vp.js').then(m => m.mountVp), roles: ['vp_internal', 'vp_external'] },
   { id: 'office', label: 'Desk', load: () => import('./office.js').then(m => m.mountOffice), roles: ['secretary', 'auditor', 'pio', 'marshall', 'mayor'] },
@@ -182,7 +181,7 @@ export async function renderStaff(root, tabId) {
   if (slim === 'cm') tabs = tabs.map(t => t.id === 'report' ? { ...t, label: 'Report up', fixed: true } : t.id === 'office' ? { ...t, label: 'Meetings', fixed: true } : t.id === 'desk' ? { ...t, label: 'Collect', fixed: true } : t);
   if (slim === 'vpi') tabs = tabs.map(t => t.id === 'vp' ? { ...t, label: 'VP Desk', fixed: true } : t.id === 'access' ? { ...t, label: 'Student access', fixed: true } : t);
   const HUBS = slim === 'cm'
-    ? [['money', 'Money', ['treasury', 'balances', 'desk']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['tools', 'More tools', ['ai', 'procurement', 'treqs', 'batches', 'statements', 'mayorfunds', 'access', 'reqlog', 'helplog', 'archives']]]
+    ? [['money', 'Money', ['treasury', 'balances', 'desk']], ['class', 'Class', ['watch', 'attendance', 'students', 'officers', 'notices']], ['tools', 'More tools', ['ai', 'procurement', 'treqs', 'batches', 'statements', 'access', 'reqlog', 'helplog', 'archives']]]
     : slim === 'vpi'
     ? [['money', 'Money', ['batches', 'statements', 'requests', 'fundreq']], ['records', 'Records', ['ai', 'receipts', 'archives', 'access', 'reqlog', 'helplog', 'tickets']]]
     : AREAS;   // every other role: the same screens, grouped by area (see navareas.js)

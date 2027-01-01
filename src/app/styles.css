@@ -775,3 +775,10 @@ html[data-theme=dark] .s-event{background:#5ED1AF}html[data-theme=dark] .s-direc
 @media(max-width:430px){.top .t .ayc .ay-l{display:none}.top .t .ayc .ay-s{display:inline}}
 @media(max-width:380px){.top .crest-ring{width:36px;height:36px}.top .btn.sm{padding:6px 7px}.top{gap:4px}.top .t b{font-size:.78rem;letter-spacing:.02em}}
 @media(max-width:340px){.top .chip{display:none}}
+
+/* Finance: grouped buttons and the overview */
+.fin-bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;margin-bottom:12px}
+.fin-g small{display:block;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:0 0 4px 2px}
+.fin-g>div{display:flex;gap:6px;flex-wrap:wrap}
+.fin-flow summary{cursor:pointer;list-style:none}.fin-flow summary::-webkit-details-marker{display:none}
+.fin-flow ol{margin:10px 0 0;padding-left:1.2rem;display:grid;gap:6px}

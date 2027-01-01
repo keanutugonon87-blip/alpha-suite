@@ -1,7 +1,7 @@
 import { sb, db, watch, esc, toast, modal, skeleton, fmtDate, fmtDateTime, resizeImage, blobToDataUrl } from '../core.js';
 import { ITEMS, STAGES, KIND, isProgress, progressBlock, loadPhotos, photoStrip, wirePhotos } from './progress.js';
 
-/* The Class Mayor reports up to the SAILS VP Internal: a weekly report built from his directives, and requests for approval (funds, activities, other). */
+/* The Class Mayor reports up to the SAILS VP Internal: a weekly report built from his directives, and requests for approval (activities, other). Class Mayors do not request funds. */
 const ASK = { open: ['Waiting for the SAILS VP Internal', 'warn'], approved: ['Approved', 'ok'], declined: ['Declined', 'bad'] };
 const PROG = { open: ['Waiting for the SAILS VP Internal', 'warn'], approved: ['Received', 'ok'], declined: ['Sent back', 'bad'] };
 
@@ -35,7 +35,7 @@ export async function mountClassReport(el, ctx) {
       m.querySelector('#f').onsubmit = async e => { e.preventDefault(); try { await db(sb.rpc('v2_class_report_submit', { p_note: new FormData(e.target).get('n') })); toast('Report sent'); close(); load(); } catch (x) { m.querySelector('#er').textContent = x.message; } };
     });
     import('./procurement.js').then(m => m.mountProcurement(el.querySelector('#procbox'), ctx, { compact: true })).catch(() => {});
-    el.querySelector('#ask').onclick = () => modal(`<h3>Send a report or request</h3><form id="f"><label>What is it?</label><select name="k"><option value="activity">Initiative or activity (goes to the SAILS VP Internal)</option><option value="funds">Request for class funds (goes to the SAILS Treasurer)</option><option value="other">Something else (goes to the SAILS VP Internal)</option></select>
+    el.querySelector('#ask').onclick = () => modal(`<h3>Send a report or request</h3><form id="f"><label>What is it?</label><select name="k"><option value="activity">Initiative or activity (goes to the SAILS VP Internal)</option><option value="other">Something else (goes to the SAILS VP Internal)</option></select>
       <label>Title</label><input name="t" required maxlength="120" placeholder="Intramurals practice, outreach plan, clean-up drive"><label>Details</label><textarea name="d" rows="4" maxlength="1000" required placeholder="What is happening, what you need, who is involved"></textarea>
       <label>Amount ₱ (optional)</label><input name="a" type="number" min="0" step="0.01" inputmode="decimal"><label>Photo (optional): quote, receipt, plan</label><input name="i" type="file" accept="image/*">
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" style="flex:1">Send</button><button type="button" class="btn ghost" id="cx">Cancel</button></div><div class="err" id="er"></div></form>`, (m, close) => {

@@ -8,7 +8,7 @@ export const AREAS = [
   ['events', 'Events and Activities', ['calendar', 'attendance']],
   ['discipline', 'Discipline and Inspection', ['watch', 'marshal']],
   ['secretariat', 'Secretariat', ['docs', 'archives']],
-  ['money', 'Finance', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'mayorfunds', 'pack']],
+  ['money', 'Finance', ['treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'procurement', 'requests', 'fundreq', 'pack']],
   ['comms', 'Communications', ['notices', 'tickets', 'helplog']],
   ['settings', 'Accounts and Settings', ['accounts', 'system']],
 ];
@@ -27,6 +27,6 @@ export function resolveOldHub(id, hubIds) {
 /* Side menu headings (wide screens). A hub or screen not listed here lands in "More". */
 export const GROUPS = [
   ['Workspace', ['home', 'pd-today', 'pd-approvals', 'pd-people', 'pd-more', 'inspection', 'directives', 'report', 'classup', 'vp', 'office', 'members', 'governance', 'events', 'discipline', 'class', 'marshal', 'watch', 'attendance', 'calendar', 'students', 'officers', 'ai']],
-  ['Administration', ['money', 'secretariat', 'comms', 'records', 'tools', 'receipts', 'procurement', 'treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'requests', 'fundreq', 'mayorfunds', 'pack', 'docs', 'archives', 'notices', 'tickets', 'helplog']],
+  ['Administration', ['money', 'secretariat', 'comms', 'records', 'tools', 'receipts', 'procurement', 'treasury', 'desk', 'balances', 'batches', 'treqs', 'statements', 'requests', 'fundreq', 'pack', 'docs', 'archives', 'notices', 'tickets', 'helplog']],
   ['System', ['settings', 'admin', 'accounts', 'roles', 'system', 'access', 'reqlog', 'duties']],
 ];
