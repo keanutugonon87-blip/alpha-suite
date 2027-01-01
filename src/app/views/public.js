@@ -2,6 +2,7 @@ import { FUNDS, fundLabel, sb, db, esc, peso, fmtDate, fmtDateTime, onSync, skel
 import { filterDocs, years as docYears, KIND_LABEL } from '../archivefilter.js';
 import { CATEGORIES, LIMITS, catLabel as tkCat, studentStatusLabel, statusTone, handlerNames, studentCounts, checkNew, checkReply, notReady as ticketsNotReady } from '../tickets.js';
 import { t, getLang, setLang } from '../i18n.js';
+import { answerLine } from '../soa.js';
 import { getTheme, setTheme, getTextSize, setTextSize } from '../display.js';
 import { showOfficerProfile } from '../profile.js';
 import { percentPaid } from '../money.js';
@@ -87,8 +88,8 @@ function renderMe(host, opts = {}) {
   const cput = (token, data, note) => { try { localStorage.setItem(CK, JSON.stringify({ token, at: Date.now(), data, note })); } catch { /* ignore */ } };
   const netErr = e => !navigator.onLine || /failed to fetch|networkerror|load failed|network request/i.test(e?.message || '');
   const myRequests = data => {
-    const rows = [...(data.fundq || []).map(r => ({ ...r, k: Lx('Fund records', 'Rekord sa pondo') })), ...(data.recq || []).map(r => ({ ...r, k: Lx('Record request', 'Hangyo sa rekord') }))].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 8);
-    return rows.length ? `<h3 class="sec">${Lx('My requests', 'Akong mga hangyo')}</h3><div class="card">${rows.map(r => `<div class="row"><div class="m"><b>${esc(r.title)}</b><small>${esc(r.k)} · ${fmtDate(r.created_at)}</small></div><span class="tag ${r.status === 'granted' ? 'ok' : r.status === 'declined' ? 'bad' : 'warn'}">${Lx(...(RQ_WORD[r.status] || [r.status, r.status]))}</span></div>`).join('')}</div>` : '';
+    const rows = [...(data.fundq || []).map(r => ({ ...r, k: Lx('Fund records', 'Rekord sa pondo') })), ...(data.recq || []).map(r => ({ ...r, rec: true, k: Lx('Record request', 'Hangyo sa rekord') }))].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 8);
+    return rows.length ? `<h3 class="sec">${Lx('My requests', 'Akong mga hangyo')}</h3><div class="card">${rows.map(r => `<div class="row"><div class="m"><b>${esc(r.title)}</b><small>${esc(r.k)} · ${fmtDate(r.created_at)}</small></div><span class="tag ${r.status === 'granted' ? 'ok' : r.status === 'declined' ? 'bad' : 'warn'}">${Lx(...(RQ_WORD[r.status] || [r.status, r.status]))}</span></div>${r.rec && answerLine(r) ? `<p style="margin:2px 0 8px;white-space:pre-wrap">${esc(answerLine(r))}</p>` : ''}`).join('')}</div>` : '';
   };
   async function show(token) {
     host.innerHTML = skeleton(3);
