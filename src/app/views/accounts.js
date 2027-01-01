@@ -30,8 +30,8 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 
 export async function mountAccounts(el, ctx) {
   const ALLOWED = ctx.mode === 'class' ? ['class_secretary', 'class_treasurer', 'marshall'] : ROLES.filter(r => r !== 'sails_president');   // a Class Mayor manages only his class officers
-  const isMayor = ctx.can('mayor'), canAlert = ctx.can('mayor', 'vp_internal', 'vp_external');
-  const canManage = ctx.can('mayor') && ctx.mode === 'pres';   // suspend, reactivate and sign-in times: the SAILS President (the database checks it again)
+  const canAlert = ctx.can('mayor', 'vp_internal', 'vp_external');
+  const canManage = ctx.can('mayor') && ctx.mode === 'pres';   // the SAILS President only: approve sign-ups, change roles, link officers to students, suspend, reactivate, remove (v128: the database checks it again)
   let tab = 'people', pstate = 'unsupported', af = { who: '', table: '', from: '', to: '', page: 0 };
   if (canAlert) pstate = await pushState();
 
@@ -140,17 +140,17 @@ export async function mountAccounts(el, ctx) {
       ${tab === 'people' ? `${bar()}
       ${ctx.mode === 'class' ? '<p class="muted" style="margin:8px 2px">New accounts are reviewed and approved by the SAILS President.</p>' : `<h3 class="sec">Waiting for approval ${pend.length ? `<span class="badge">${pend.length}</span>` : ''}</h3>
       <div class="card pendbox">${pend.map(p => `<div class="row stk"><div class="lead"><span class="ini">${esc(initials(p.full_name))}</span><div class="m"><b>${esc(p.full_name)}</b><small>${esc(p.email)}</small><small>Requested ${ago(p.created_at)}</small></div></div>
-          ${isMayor ? `<div class="acts"><button class="btn gold sm" data-rv="${p.user_id}">Review</button><button class="btn ghost sm" data-rj="${p.user_id}">Reject</button></div>` : '<span class="tag warn">Pending</span>'}</div>`).join('') || '<p class="empty">No one is waiting. New sign-ups appear here.</p>'}</div>`}
+          ${canManage ? `<div class="acts"><button class="btn gold sm" data-rv="${p.user_id}">Review</button><button class="btn ghost sm" data-rj="${p.user_id}">Reject</button></div>` : '<span class="tag warn">Pending</span>'}</div>`).join('') || '<p class="empty">No one is waiting. New sign-ups appear here.</p>'}</div>`}
       <h3 class="sec">Officers (${active.length})</h3>
       <div class="card">${active.map(p => `<div class="row stk"><div class="lead"><span class="ini">${esc(initials(p.full_name))}</span><div class="m"><b>${esc(p.full_name)}</b><small>${esc(p.email)}</small>
           <small>Joined ${fmtDate(p.created_at)}${changed(p) ? ` · role changed ${fmtDate(p.updated_at)}` : ''} · <a href="#" data-rh="${p.user_id}">role history</a></small>
           ${p.suspended_at ? `<small><span class="tag bad">Suspended</span> ${esc(suspendedLine(p, fmtDate))}</small>` : ''}
           ${canManage && signinInfo(signins.get(p.user_id)) ? `<small>${esc(signinInfo(signins.get(p.user_id)).text)}${signinInfo(signins.get(p.user_id)).quiet && !p.suspended_at ? ' <span class="tag warn">quiet 60+ days</span>' : ''}</small>` : ''}
-          ${canAlert ? `<small>${links.get(p.user_id) ? `Student: ${esc(links.get(p.user_id).member_name)} · ${links.get(p.user_id).has_pin ? 'PIN set' : 'no PIN yet'}` : 'Not linked to a student record'}${isMayor ? ` · <a href="#" data-ln="${p.user_id}">${links.get(p.user_id) ? 'change' : 'link'}</a>` : ''}</small>` : ''}</div></div>
-        <div class="acts">${isMayor && p.user_id !== ctx.profile.user_id && ALLOWED.includes(p.role)
+          ${canAlert ? `<small>${links.get(p.user_id) ? `Student: ${esc(links.get(p.user_id).member_name)} · ${links.get(p.user_id).has_pin ? 'PIN set' : 'no PIN yet'}` : 'Not linked to a student record'}${canManage ? ` · <a href="#" data-ln="${p.user_id}">${links.get(p.user_id) ? 'change' : 'link'}</a>` : ''}</small>` : ''}</div></div>
+        <div class="acts">${canManage && p.user_id !== ctx.profile.user_id && ALLOWED.includes(p.role)
           ? `<select data-u="${p.user_id}" data-prev="${p.role}" aria-label="Role">${ALLOWED.map(r => `<option value="${r}"${p.role === r ? ' selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>${canManage && p.suspended_at ? `<button class="btn gold sm" data-react="${p.user_id}">Reactivate</button>` : canManage && canSuspend(p, ctx.profile.user_id) ? `<button class="btn ghost sm" data-sus="${p.user_id}">Suspend</button>` : ''}${ctx.mode === 'pres' ? `<button class="btn danger sm" data-del="${p.user_id}">Remove</button>` : ''}`
           : `<span class="tag ok">${ROLE_LABEL[p.role]}${p.user_id === ctx.profile.user_id ? ' (you)' : ''}</span>`}</div></div>`).join('')}</div>`
-      : tab === 'roles' ? `<p class="muted" style="margin:0 2px 10px">Who holds each role, so access can be checked at a glance. A role is changed from the Accounts tab and every change is kept in the role history. New sign-ups have no access until they are approved.</p>
+      : tab === 'roles' ? `<p class="muted" style="margin:0 2px 10px">Who holds each role, so access can be checked at a glance. Only the SAILS President changes a role, from the Accounts tab, and every change is kept in the role history. New sign-ups have no access until they are approved.</p>
         <div class="card">${rolesOverview(active, ROLES.filter(r => ALLOWED.includes(r) || active.some(p => p.role === r)), r => ROLE_LABEL[r] || r, ROLE_INFO).map(o => `<div class="row stk"><div class="m"><b>${esc(o.label)} <span class="tag ${o.count ? 'ok' : ''}">${o.count} ${o.count === 1 ? 'person' : 'people'}</span></b>
           <small>${esc(o.info || 'No description written for this role yet.')}</small><small>${o.holders.length ? esc(o.holders.join(', ')) : 'Nobody holds this role.'}</small></div></div>`).join('')}</div>
         ${pend.length ? `<p class="muted" style="margin:10px 2px 0">${pend.length} account${pend.length === 1 ? ' is' : 's are'} waiting for approval and ${pend.length === 1 ? 'has' : 'have'} no access yet.</p>` : ''}`

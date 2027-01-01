@@ -38,7 +38,7 @@ async function funds(el) {
 const ACCESS = [
   ['Own directives inbox', '✓', '✓', '✓', '✓', '✓'],
   ['Issue directives', 'VPs, Secretary, Treasurer, Auditor, PIO, General Marshal', '— (answers to the VP Internal)', 'Class Mayors (VP Internal only)', 'SAILS Marshals (General Marshal)', '—'],
-  ['Accounts and roles', 'Gives and changes roles (not the President role)', 'Links own class officers to students of own class', 'VP Internal can link officers', '—', '—'],
+  ['Accounts and roles', 'Only the President: approves accounts, gives and changes roles, links officers to students', '—', '—', '—', '—'],
   ['VP meetings, partners, activities', 'Approve', '—', 'Own work', '—', '—'],
   ['Calendar', 'Decide', 'Own drafts', 'Own drafts', '—', '—'],
   ['Class money, Watch, documents', 'Read', 'Run it', 'Read', '—', '—'],

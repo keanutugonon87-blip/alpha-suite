@@ -165,7 +165,7 @@ The month and charge rules give the Class Mayor class-level powers inside their 
 | Capability | Holders (as today) | Replaces |
 |---|---|---|
 | `accounts.manage` | sails_president | `v2_profile_role_guard`, `v2_delete_account`, profiles_mayor_upd/del |
-| `officers.link_any` | sails_president, vp_internal | `v2_link_officer` (the Class Mayor's own-section branch stays in the function) |
+| `officers.link_any` | sails_president (v128, 1 Jan 2027: the VP Internal and the Class Mayor branch were removed) | `v2_link_officer`, `v2_unlink_officer` |
 | `deputy.manage` | sails_president | `v2_deputy_set`, `v2_deputy_revoke`, deputy_read |
 | `units.add_section` | sails_president, vp_internal | `v2_unit_add_section` |
 | `members.manage` | mayor, vp_internal, vp_external, secretary | members write policies (limited by `v2__unit_ok`) |
