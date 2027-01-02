@@ -1,5 +1,5 @@
 -- v130: a Class Mayor can no longer send a "funds" request up.
--- NOT APPLIED YET (needs the owner's "Approve v130").
+-- APPLIED 2 Jan 2027 (owner approved v130). Rolled-back trial passed first.
 -- Owner (1 Jan 2027): remove the Mayor fund requests and the Class Mayor's ability to request funds. The app already lost the button, the tab and the help entry.
 -- This closes the same door in the database, so nobody can still send one by calling it directly. No "funds" request exists today (checked: only 2 activity requests), so nothing is lost.
 -- Activity and other requests keep working and still go to the SAILS VP Internal. The old capabilities classask.view_funds / decide_funds / release stay as they are (they match nothing now).
