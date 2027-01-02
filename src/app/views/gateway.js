@@ -28,6 +28,13 @@ const OFFICERS = () => [
   [L('Class Treasurer', 'Class Treasurer'), L('Collects payments in the section, only on collections the SAILS Treasurer has opened.', 'Mokolekta og bayad sa seksyon, sa mga koleksyon lang nga giabli sa SAILS Treasurer.')],
 ];
 
+const HISTORY = () => [
+  [L('How Batch 28 began', 'Giunsa nagsugod ang Batch 28'), L('The story of the batch and how its student leadership was formed.', 'Ang sugilanon sa batch ug giunsa pagporma ang pagpangulo sa mga estudyante.')],
+  [L('The crest and the motto', 'Ang crest ug ang motto'), L('What the symbols mean, and who designed them.', 'Unsa ang gipasabot sa mga simbolo, ug kinsa ang nagdesinyo niini.')],
+  [L('Our milestones', 'Atong mga milestone'), L('The activities and achievements of the batch, in order.', 'Ang mga kalihokan ug nakab-ot sa batch, sunod-sunod.')],
+  [L('Our advisers and school', 'Atong mga adviser ug eskwelahan'), L('The people and the college that guide the batch.', 'Ang mga tawo ug ang kolehiyo nga naggiya sa batch.')],
+];
+
 const PRIVACY = () => [
   L('We keep your name, Student ID, class section, payments and records only to run the organization.', 'Gitipigan namo ang imong ngalan, Student ID, seksyon, bayad ug rekord aron lang modagan ang organisasyon.'),
   L('Each student sees only their own records. Officers see only what their role needs.', 'Ang matag estudyante nakakita lang sa iyang kaugalingong rekord. Ang mga officer nakakita lang sa gikinahanglan sa ilang tahas.'),
@@ -46,6 +53,7 @@ export function renderGateway(root, onContinue) {
       const pg = {
         about: [L('About SAILS ’28', 'Bahin sa SAILS ’28'), rows(ABOUT())],
         officers: [L('Officers and their roles', 'Mga Officer ug ilang tahas'), `${rows(OFFICERS())}<p class="muted" style="text-align:left;margin:14px 0 0">${esc(L('The names and profiles of your officers are shown inside the app after you sign in.', 'Ang mga ngalan ug profile sa imong mga officer makita sulod sa app human ka mag-sign in.'))}</p>`],
+        history: [L('Our history', 'Atong kasaysayan'), `<p style="text-align:left;margin:4px 0 0;color:var(--ink)">${esc(L('Our history is still being written. Please check back for updates.', 'Gisulat pa ang atong kasaysayan. Balika na lang para sa mga update.'))}</p><p class="muted" style="text-align:left;margin:14px 0 0">${esc(L('Coming to this page:', 'Moabot sa kini nga panid:'))}</p>${rows(HISTORY())}`],
         rules: [L('Rules and privacy', 'Mga lagda ug privacy'), `<h3 style="font-family:var(--head);color:var(--navy);text-align:left;margin:10px 0 4px">${esc(L('Rules of use', 'Mga lagda sa paggamit'))}</h3><ol style="text-align:left;padding-left:20px;margin:0 0 6px">${RULES().map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol>
           <h3 style="font-family:var(--head);color:var(--navy);text-align:left;margin:14px 0 4px">${esc(L('Your data', 'Imong datos'))}</h3><ul style="text-align:left;padding-left:20px;margin:0">${PRIVACY().map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ul>`],
       }[page];
@@ -64,12 +72,14 @@ export function renderGateway(root, onContinue) {
           <button class="btn gold" id="gw-go" style="width:100%;font-size:1.05rem;padding:13px">${esc(L('Continue to SAILS ’28', 'Padayon sa SAILS ’28'))} →</button>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
             ${card('gw-about', L('About SAILS ’28', 'Bahin sa SAILS ’28'), L('What it is and how it is led', 'Unsa kini ug giunsa pagdumala'))}
+            ${card('gw-hist', L('Our history', 'Atong kasaysayan'), L('Coming soon', 'Moabot na'))}
             ${card('gw-off', L('Officers', 'Mga Officer'), L('Roles and duties', 'Mga tahas ug katungdanan'))}
+            ${card('gw-rules', L('Rules and privacy', 'Mga lagda ug privacy'), L('How your information is used', 'Unsaon paggamit sa imong impormasyon'))}
           </div>
-          <div style="margin-top:8px">${card('gw-rules', L('Rules and privacy', 'Mga lagda ug privacy'), L('How your information is used', 'Unsaon paggamit sa imong impormasyon'))}</div>
           <label style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px;color:#b9d6c4;font-size:.85rem;cursor:pointer"><input type="checkbox" id="gw-skip" ${gateSkipped() ? 'checked' : ''} style="width:18px;height:18px">${esc(L('Skip this page next time', 'Laktawan kini nga panid sa sunod'))}</label>
         </section></main>`;
       root.querySelector('#gw-about').onclick = () => { page = 'about'; draw(); window.scrollTo({ top: 0 }); };
+      root.querySelector('#gw-hist').onclick = () => { page = 'history'; draw(); window.scrollTo({ top: 0 }); };
       root.querySelector('#gw-off').onclick = () => { page = 'officers'; draw(); window.scrollTo({ top: 0 }); };
       root.querySelector('#gw-rules').onclick = () => { page = 'rules'; draw(); window.scrollTo({ top: 0 }); };
       root.querySelector('#gw-go').onclick = () => { setGateSkip(root.querySelector('#gw-skip').checked); markGateSeen(); onContinue(); };
