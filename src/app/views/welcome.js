@@ -39,7 +39,7 @@ function pages() {
   ];
 }
 
-const RULES = () => [
+export const RULES = () => [
   L('This account is only for you. Do not lend your QR card or PIN to anyone, even a friend.', 'Ang account kay para nimo ra. Ayaw pahulamon ang imong QR card o PIN bisan kang kinsa, bisan higala.'),
   L('What you see about your balance and records is private. Do not share or post other students’ information.', 'Pribado ang imong makita nga balanse ug rekord. Ayaw ipakaylap o i-post ang impormasyon sa uban nga estudyante.'),
   L('Use the system honestly. Ask for records when you need them, and do not send false or repeated requests.', 'Gamita ang sistema nga matinud-anon. Mangayo og rekord kung kinahanglan, ug ayaw magpadala og bakak o balik-balik nga hangyo.'),

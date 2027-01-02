@@ -9,6 +9,8 @@ import { percentPaid } from '../money.js';
 import { calendarHTML, wireCalendar, newCalState, todayYMD, catLabel } from '../coa.js';
 import { auth, loadAuth, callAuth, enter, signOutViewer, signOutNow } from '../auth.js';
 import { renderWelcome, rulesAccepted, RULES_VERSION } from './welcome.js';
+import { renderGateway } from './gateway.js';
+import { gateWanted } from '../gatelogic.js';
 import { pushState, enablePush, disablePush, linkDevice } from '../push.js';
 
 const ROSE = (() => { let t = ''; for (let i = 0; i < 72; i++) t += `<line x1="0" y1="-${i % 6 ? 90 : 86}" x2="0" y2="-94" transform="rotate(${i * 5})" stroke="#017F20" stroke-opacity="${i % 6 ? .3 : .6}" stroke-width="${i % 6 ? 1 : 1.6}"/>`; return `<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="97" fill="none" stroke="#017F20" stroke-opacity=".4" stroke-width="1.5"/><circle r="72" fill="none" stroke="#017F20" stroke-opacity=".25" stroke-dasharray="2 5"/>${t}
@@ -519,12 +521,14 @@ export async function renderPublic(root) {
 function lockScreen(root, mode) {
   let known = ''; try { known = localStorage.getItem('alpha-sid') || ''; } catch { /* ignore */ }
   const again = m => lockScreen(root, m);
+  if (!mode && gateWanted()) return renderGateway(root, () => lockScreen(root));   // the gateway comes first, before the welcome slides and the sign-in
   if (!mode && !rulesAccepted() && !known) return renderWelcome(root, again, { guest: true });   // first visit: welcome and rules before sign-in
   root.innerHTML = `<div class="top"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><div class="t"><b>SAILS ’28</b><small>${t('lockSub')}</small></div>
     <button class="btn ghost sm" id="txt" aria-label="Display" title="Display">Aa</button><button class="btn ghost sm" id="lang" aria-label="Language">${getLang() === 'ceb' ? 'EN' : 'CEB'}</button></div>
     <main id="m" style="padding-bottom:40px;max-width:480px;margin:0 auto"></main>`;
   root.querySelector('#lang').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); lockScreen(root, mode); };
   root.querySelector('#txt').onclick = () => { const n = getTheme() === 'dark' ? 'light' : 'dark'; setTheme(n); };
-  renderMe(root.querySelector('#m'), { lock: true, first: mode === 'first', onNeedRules: () => renderWelcome(root, again, { guest: true }), onSignedIn: () => renderPublic(root) });
+  root.querySelector('#m').insertAdjacentHTML('afterend', `<p class="muted" style="text-align:center;margin:0 0 24px"><a href="#/about">${getLang() === 'ceb' ? 'Bahin sa SAILS ’28' : 'About SAILS ’28'}</a></p>`);
+    renderMe(root.querySelector('#m'), { lock: true, first: mode === 'first', onNeedRules: () => renderWelcome(root, again, { guest: true }), onSignedIn: () => renderPublic(root) });
   return () => {};
 }
