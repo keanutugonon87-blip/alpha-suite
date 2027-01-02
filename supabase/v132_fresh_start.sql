@@ -1,5 +1,5 @@
 -- v132: fresh start. Removes the old money records and the old student records; keeps staff accounts, roles, the class structure, settings and the audit trail.
--- NOT APPLIED. Trial passed 2 Jan 2027 (rolled back). Waiting for the owner to say "Approve v132". Trial file: supabase/tests/fresh_start.sql.
+-- APPLIED 2 Jan 2027 (owner approved v132). Rolled-back trial passed first. Result: 3 students kept (Demo Student, Keanu Tugonon, Joash Manozo), 0 entries, 0 charges, 0 violations, 12 open periods; full copy in schema backup_20270102 (38 tables).
 -- Owner (2 Jan 2027): "remove all old records like students name and money, make the system good as new". Chosen scope: money and students. Backup first. Keep the demo accounts.
 --
 -- REMOVED: every money entry, charge, budget request, liquidation, release, treasury request, statement request, cash batch, desk receipt, waiver, reminder,
