@@ -37,7 +37,7 @@ export async function mountTreasury(el, ctx) {
     ]);
     const unitPicker = () => `<div class="seg" style="margin-bottom:10px"><label style="display:flex;gap:8px;align-items:center"><small class="muted">Class</small><select id="unitsel" style="width:auto">${units.map(u => `<option value="${u.id}"${u.id === unitSel ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label></div>`;
     const wirePicker = () => { const s = el.querySelector('#unitsel'); if (s) s.onchange = () => { unitSel = s.value; try { sessionStorage.setItem('sails-unit', unitSel); } catch { /* private window */ } draw().catch(() => {}); }; };
-    limit = lim != null && lim !== '' && !isNaN(+lim) ? +lim : 500; const lockedMonths = new Set(closes.filter(c => c.status === 'closed').map(c => c.month));
+    limit = lim != null && lim !== '' && !isNaN(+lim) ? +lim : 1; const lockedMonths = new Set(closes.filter(c => c.status === 'closed').map(c => c.month));
     reqs = await db(sb.from('v2_budget_requests').select('id,req_no,title,fund,category,total').in('status', ['approved', 'filed']).order('created_at', { ascending: false })).catch(() => []);   // empty until the v24 SQL is run
     members = mem; charges = chg; const hasImg = new Set(flags.map(r => r.id));
     const xtra = new Map((await entryExtras()).map(r => [r.id, r]));   // request, approval reference and acknowledgment: empty until the v24 and v31 SQL are run

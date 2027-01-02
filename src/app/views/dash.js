@@ -26,7 +26,7 @@ export async function drawOverview(host, ctx, base, { goal, rows, collect, isMay
     sb.from('v2_units').select('id,name').then(r => r.data || [], () => []),   // section names for the class contribution lines
   ]);
   const now = new Date(), today = todayISO(), mem = Object.fromEntries((base.members || []).map(m => [m.id, m.full_name]));
-  const limit = await sb.from('v2_settings').select('value').eq('key', 'expense_second_approval').maybeSingle().then(r => { const v = r.data?.value; return v != null && v !== '' && !isNaN(+v) ? +v : 500; }, () => 500);
+  const limit = await sb.from('v2_settings').select('value').eq('key', 'expense_second_approval').maybeSingle().then(r => { const v = r.data?.value; return v != null && v !== '' && !isNaN(+v) ? +v : 1; }, () => 1);
   const ok = ent.filter(e => e.status === 'approved'), pend = ent.filter(e => e.status === 'pending');
   const sum = a => a.reduce((t, e) => t + +e.amount, 0);
 
