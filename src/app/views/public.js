@@ -7,7 +7,7 @@ import { getTheme, setTheme, getTextSize, setTextSize } from '../display.js';
 import { showOfficerProfile } from '../profile.js';
 import { percentPaid } from '../money.js';
 import { calendarHTML, wireCalendar, newCalState, todayYMD, catLabel } from '../coa.js';
-import { auth, loadAuth, callAuth, enter, signOutViewer } from '../auth.js';
+import { auth, loadAuth, callAuth, enter, signOutViewer, signOutNow } from '../auth.js';
 import { renderWelcome, rulesAccepted, RULES_VERSION } from './welcome.js';
 import { pushState, enablePush, disablePush, linkDevice } from '../push.js';
 
@@ -240,7 +240,7 @@ export async function renderPublic(root) {
   // An officer who is already signed in on this phone goes straight into that account. This row lets them switch to another officer's login (sign out, then the sign-in form).
   if (auth.kind === 'officer' && !root.querySelector('#swrow')) {
     root.querySelector('.top')?.insertAdjacentHTML('afterend', `<p id="swrow" class="muted" style="margin:6px 14px 0;font-size:.85rem">${getLang() === 'ceb' ? 'Naka-sign in isip opisyal' : 'Signed in as an officer'}${auth.name ? ` (${esc(auth.name)})` : ''} · <a href="#" id="sw">${getLang() === 'ceb' ? 'Ilisan ang opisyal' : 'Switch officer'}</a></p>`);
-    root.querySelector('#sw').onclick = async e => { e.preventDefault(); try { await sb.auth.signOut(); } catch { /* ignore */ } location.hash = '#/staff'; location.reload(); };
+    root.querySelector('#sw').onclick = async e => { e.preventDefault(); await signOutNow(); location.hash = '#/staff'; location.reload(); };
   }
   root.querySelector('#txt').onclick = () => {
     let sceneChanged = false; const th = getTheme(), sz = getTextSize(), on = (c, v) => c === v ? ' on' : '';

@@ -1,3 +1,4 @@
+import { signOutNow } from '../auth.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { sb, esc, ROLE_LABEL, getProfile, onSync, queueSize, flushQueue, setSync, modal, watch } from '../core.js';
 import { AREAS, AREA_ICON, GROUPS, resolveOldHub } from '../navareas.js';
@@ -120,7 +121,7 @@ export function showRecovery(root) {
 function pendingScreen(root, p) {
   root.innerHTML = `<div class="auth"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><h2 style="margin:10px 0">Waiting for approval</h2>
     <div class="card"><p>Signed in as <b>${esc(p.email)}</b>.</p><p class="muted">Your account is created, but it has no access yet.</p><p class="muted" style="margin-top:8px">Only the <b>SAILS President</b> gives access to SAILS ’28, for SAILS officers and for class officers. A Class Mayor cannot give access.</p><p class="muted" style="margin-top:8px">Send the SAILS President the email above. You do not need to refresh or sign in again: this page opens by itself once access is given.</p><button class="btn ghost" id="out">Sign out</button></div></div>`;
-  root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
+  root.querySelector('#out').onclick = async () => { await signOutNow(); location.hash = '#/'; location.reload(); };
   const iv = setInterval(async () => { try { const n = await getProfile(); if (n && n.role !== 'pending') location.reload(); } catch { /* keep waiting */ } }, 8000);
   return () => clearInterval(iv);
 }
@@ -128,7 +129,7 @@ function pendingScreen(root, p) {
 function suspendedScreen(root, p) {
   root.innerHTML = `<div class="auth"><span class="crest-ring"><img src="assets/wolf-crest.png" alt=""></span><h2 style="margin:10px 0">Account suspended</h2>
     <div class="card"><p>Signed in as <b>${esc(p.email)}</b>.</p><p class="muted">This account has been suspended, so it has no access for now. Nothing was deleted. Please ask the SAILS President. This page updates by itself when the account is reactivated.</p><button class="btn ghost" id="out" style="width:100%">Sign out</button></div></div>`;
-  root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
+  root.querySelector('#out').onclick = async () => { await signOutNow(); location.hash = '#/'; location.reload(); };
   const iv = setInterval(async () => { try { const n = await getProfile(); if (n && !n.suspended_at) location.reload(); } catch { /* keep waiting */ } }, 15000);
   return () => clearInterval(iv);
 }
@@ -237,7 +238,7 @@ export async function renderStaff(root, tabId) {
   refreshBell(); let stopBell = () => {}; try { stopBell = watch(['v2_notifications'], refreshBell) || stopBell; } catch { /* the number refreshes on the next visit */ }
   mountAlertBanner(root.querySelector('#alb')); const onAl = () => mountAlertBanner(root.querySelector('#alb')); document.addEventListener('sails-alerts', onAl);
   root.querySelector('#lg').onclick = () => { setLang(getLang() === 'ceb' ? 'en' : 'ceb'); location.reload(); };
-  root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); };
+  root.querySelector('#out').onclick = async () => { await signOutNow(); location.hash = '#/'; location.reload(); };
   root.querySelector('#nt').onclick = () => { navCollapsed = !navCollapsed; root.querySelector('.shell').classList.toggle('nav-c', navCollapsed); root.querySelector('#nt').setAttribute('aria-expanded', String(!navCollapsed)); wr(NK, navCollapsed ? '1' : '0'); };
   root.querySelectorAll('.tabs .gh').forEach(g => g.onclick = () => { const box = g.parentElement, name = box.dataset.g, closing = !box.classList.contains('shut'); box.classList.toggle('shut', closing); g.setAttribute('aria-expanded', String(!closing)); closing ? shut.add(name) : shut.delete(name); wr(GK, JSON.stringify([...shut])); });
   root.querySelectorAll('.tabs button[data-t]').forEach(b => b.onclick = () => { location.hash = '#/staff/' + b.dataset.t; });

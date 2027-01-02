@@ -1,5 +1,6 @@
 /* SAILS ’28 — sign-in: the lock, the sign-in function, and who is looking at the app. */
 import { sb, SB_URL, SB_KEY } from './core.js';
+import { signOutClient } from './signout.js';
 
 export const auth = { require: false, viewer: 'open', kind: 'none', member_id: null };
 const missing = e => /function|schema cache|does not exist/i.test(e?.message || '');
@@ -32,6 +33,8 @@ export async function enter(res) {
   if (error) throw new Error('Could not sign in. Try again.');
 }
 
+export const signOutNow = () => signOutClient(sb, localStorage);
+
 export async function signOutViewer() {
-  if (auth.kind === 'student' || auth.kind === 'guest') await sb.auth.signOut();
+  if (auth.kind === 'student' || auth.kind === 'guest') await signOutNow();
 }
