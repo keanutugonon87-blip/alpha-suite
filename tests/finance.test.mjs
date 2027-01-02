@@ -39,3 +39,16 @@ test('month figures count approved collections and expenses only', () => {
   assert.deepEqual(f, { collected: 750, spent: 300, net: 450, n: 3 });
   assert.deepEqual(monthFigures(null), { collected: 0, spent: 0, net: 0, n: 0 });
 });
+
+import { fundLines } from '../src/app/finance.js';
+test('each section shows its own class contribution', () => {
+  const funds = [{ k: 'class', label: 'Class Contribution' }, { k: 'sails', label: 'SAILS Initiatives' }, { k: 'campus', label: 'Campus Wide Initiatives' }, { k: 'batch', label: 'Batch Project' }];
+  const names = { a: '1-Alpha', b: '1-Bravo' };
+  const e = (fund, unit_id, kind, amount) => ({ fund, unit_id, kind, amount });
+  const L = fundLines([e('class', 'b', 'collection', 100), e('class', 'a', 'collection', 300), e('class', 'a', 'expense', 50), e('sails', 'a', 'collection', 20), e('', 'a', 'expense', 7)], { funds, names });
+  assert.deepEqual(L.map(l => [l.label, l.net]), [['Class Contribution · 1-Alpha', 250], ['Class Contribution · 1-Bravo', 100], ['SAILS Initiatives', 20], ['Campus Wide Initiatives', 0], ['Batch Project', 0], ['Unassigned', -7]]);
+  const none = fundLines([], { funds, names });
+  assert.equal(none[0].label, 'Class Contribution');
+  const unknown = fundLines([e('class', 'zz', 'collection', 5), e('class', '', 'collection', 1)], { funds, names });
+  assert.deepEqual(unknown.slice(0, 2).map(l => l.label).sort(), ['Class Contribution · another section', 'Class Contribution · section not recorded']);
+});

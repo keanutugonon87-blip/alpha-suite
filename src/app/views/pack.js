@@ -1,4 +1,5 @@
 import { sb, db, esc, peso, fmtDate, skeleton, printHTML, letterhead, FUNDS, fundLabel } from '../core.js';
+import { fundLines } from '../finance.js';
 import { ymManila, net, signed, balanceAt } from '../money.js';
 
 /* Monthly report pack: one printable page that gathers the month from every office.
@@ -20,10 +21,11 @@ export async function mountPack(el, ctx) {
     const add = async (title, fn) => { try { const r = await fn(); S.push({ title, ...r }); } catch (e) { S.push({ title, rows: [], note: 'Not available yet: ' + (e && e.message ? e.message : 'the database update is missing') }); } };
 
     await add('Money', async () => {
-      const [entries, periods, closes] = await Promise.all([
-        db(sb.from('v2_entries').select('id,kind,amount,occurred_at,status,fund,category,source')),
+      const [entries, periods, closes, unitRows] = await Promise.all([
+        db(sb.from('v2_entries').select('id,kind,amount,occurred_at,status,fund,unit_id,category,source')),
         db(sb.from('v2_periods').select('opened_at,opening_balance')),
         sb.from('v2_month_close').select('*').then(r => r.data || [], () => []),
+        sb.from('v2_units').select('id,name').then(r => r.data || [], () => []),
       ]);
       const ok = entries.filter(e => e.status === 'approved'), list = ok.filter(e => inMonth(e.occurred_at, k));
       const coll = list.filter(e => e.kind === 'collection'), exp = list.filter(e => e.kind === 'expense');
@@ -31,8 +33,7 @@ export async function mountPack(el, ctx) {
       const closing = balanceAt(entries, periods, k), opening = closing - net(list);
       const pend = entries.filter(e => e.status === 'pending' && inMonth(e.occurred_at, k)).length;
       const c = closes.find(x => x.month === k);
-      const funds = FUNDS.map(f => { const l = list.filter(e => e.fund === f.k); return [f.label, peso(sum(l.filter(e => e.kind === 'collection'))), peso(sum(l.filter(e => e.kind === 'expense')))]; });
-      const un = list.filter(e => !e.fund); if (un.length) funds.push(['Unassigned', peso(sum(un.filter(e => e.kind === 'collection'))), peso(sum(un.filter(e => e.kind === 'expense')))]);
+      const funds = fundLines(list, { funds: FUNDS, names: Object.fromEntries(unitRows.map(u => [u.id, u.name])) }).filter(l => l.in || l.out || l.k).map(l => [l.label, peso(l.in), peso(l.out)]);
       const cat = {}; exp.forEach(e => { const n = e.category || 'Other'; cat[n] = (cat[n] || 0) + (+e.amount || 0); });
       const top = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 5);
       return { stats: [['Opening', peso(opening)], ['Collected', peso(sum(coll))], ['Spent', peso(sum(exp))], ['Closing', peso(closing)]],

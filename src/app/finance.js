@@ -58,3 +58,21 @@ export function monthFigures(entries) {
   }
   return { collected, spent, net: collected - spent, n };
 }
+
+/* Money by fund. The class fund is not one lump: each section shows its own contribution ("Class Contribution · 1-Alpha"),
+   so the SAILS fund and every class can be read side by side. `funds` is the FUNDS list, `names` maps unit id to section name. */
+export const CLASS_CONTRIB = 'Class Contribution';
+export function fundLines(list, { funds, names = {}, fundOf = e => e.fund || '', unassigned = 'Unassigned' }) {
+  const amt = e => +e.amount || 0, tot = l => ({ in: l.filter(e => e.kind === 'collection').reduce((t, e) => t + amt(e), 0), out: l.filter(e => e.kind === 'expense').reduce((t, e) => t + amt(e), 0) });
+  const lines = [];
+  for (const f of funds) {
+    const mine = list.filter(e => fundOf(e) === f.k);
+    if (f.k !== 'class') { lines.push({ k: f.k, label: f.label, ...tot(mine) }); continue; }
+    const ids = [...new Set(mine.map(e => e.unit_id || ''))].sort((a, b) => String(names[a] || '~').localeCompare(String(names[b] || '~'), undefined, { numeric: true }));
+    if (!ids.length) lines.push({ k: 'class', label: f.label || CLASS_CONTRIB, in: 0, out: 0 });
+    for (const id of ids) lines.push({ k: 'class:' + id, label: names[id] ? `${CLASS_CONTRIB} · ${names[id]}` : id ? `${CLASS_CONTRIB} · another section` : `${CLASS_CONTRIB} · section not recorded`, ...tot(mine.filter(e => (e.unit_id || '') === id)) });
+  }
+  lines.push({ k: '', label: unassigned, ...tot(list.filter(e => !FUND_KEYS(funds).has(fundOf(e)))) });
+  return lines.map(l => ({ ...l, net: l.in - l.out }));
+}
+const FUND_KEYS = funds => new Set(funds.map(f => f.k));

@@ -1,6 +1,7 @@
 import { sb, db, esc, peso, fmtDate, toast, modal, FUNDS, todayISO } from '../core.js';
 import { showReceipt } from '../qr.js';
 import { ymManila } from '../money.js';
+import { fundLines } from '../finance.js';
 
 /* Treasurer overview: where the money is, what needs the SAILS Treasurer, who owes and for how long, and the last eight weeks.
    Everything is worked out from records the app already keeps, so there is no extra setup. */
@@ -9,19 +10,20 @@ const wkStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(
 const short = d => d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
 
 async function entries() {   // the request, approval and acknowledgment columns exist only after the v24 and v31 SQL are run, so fall back step by step
-  for (const cols of ['id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id,approval_ref,ack_at,confirmed_at', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id,approval_ref,ack_at', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose']) {
+  for (const cols of ['id,kind,amount,fund,unit_id,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id,approval_ref,ack_at,confirmed_at', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id,approval_ref,ack_at,confirmed_at', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id,approval_ref,ack_at', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose,request_id', 'id,kind,amount,fund,status,occurred_at,member_id,payer_name,receipt_no,source,purpose']) {
     try { return await db(sb.from('v2_entries').select(cols).in('status', ['approved', 'pending']).order('occurred_at', { ascending: false }).limit(5000)); } catch { /* try fewer columns */ }
   }
   return [];
 }
 
 export async function drawOverview(host, ctx, base, { goal, rows, collect, isMayor, readonly }) {
-  const [ent, reqs, liqs, closes, img] = await Promise.all([
+  const [ent, reqs, liqs, closes, img, unitRows] = await Promise.all([
     entries(),
     db(sb.from('v2_budget_requests').select('id,req_no,title,status,total')).catch(() => []),          // empty until the v24 SQL is run
     db(sb.from('v2_liquidations').select('request_id,status')).catch(() => []),                        // empty until the v25 SQL is run
     sb.from('v2_month_close').select('month,status').then(r => r.data || [], () => []),
     db(sb.from('v2_entries').select('id').not('receipt_image', 'is', null)).catch(() => []),
+    sb.from('v2_units').select('id,name').then(r => r.data || [], () => []),   // section names for the class contribution lines
   ]);
   const now = new Date(), today = todayISO(), mem = Object.fromEntries((base.members || []).map(m => [m.id, m.full_name]));
   const limit = await sb.from('v2_settings').select('value').eq('key', 'expense_second_approval').maybeSingle().then(r => { const v = r.data?.value; return v != null && v !== '' && !isNaN(+v) ? +v : 500; }, () => 500);
@@ -29,7 +31,7 @@ export async function drawOverview(host, ctx, base, { goal, rows, collect, isMay
   const sum = a => a.reduce((t, e) => t + +e.amount, 0);
 
   /* money by fund (approved entries only) */
-  const funds = [...FUNDS.map(f => [f.k, f.label]), ['', 'Unassigned']].map(([k, label]) => ({ k, label, v: sum(ok.filter(e => (e.fund || '') === k && e.kind === 'collection')) - sum(ok.filter(e => (e.fund || '') === k && e.kind === 'expense')) })).filter(f => f.v !== 0 || f.k);
+  const funds = fundLines(ok, { funds: FUNDS, names: Object.fromEntries(unitRows.map(u => [u.id, u.name])) }).map(l => ({ k: l.k, label: l.label, v: l.net })).filter(f => f.v !== 0 || f.k);
   const total = funds.reduce((t, f) => t + f.v, 0), ym = ymManila(now);
   const monthOut = sum(ok.filter(e => e.kind === 'expense' && ymManila(e.occurred_at) === ym)), monthIn = sum(ok.filter(e => e.kind === 'collection' && ymManila(e.occurred_at) === ym));
   const wk = wkStart(now).getTime(), weekIn = sum(ok.filter(e => e.kind === 'collection' && new Date(e.occurred_at).getTime() >= wk));
@@ -37,7 +39,7 @@ export async function drawOverview(host, ctx, base, { goal, rows, collect, isMay
   /* what needs the SAILS Treasurer (or the Mayor, when it is the Mayor looking) */
   const needs = [];
   const add = (n, text, hash, act) => { if (n > 0) needs.push({ text: text.replace('{n}', n), hash, act }); };
-  add(pend.length, isMayor ? '{n} entries are waiting for your approval' : '{n} entries are waiting for the Mayor to approve', '#/staff/treasury');
+  add(pend.length, '{n} entries are waiting for approval', '#/staff/treasury');
   const lq = id => liqs.find(l => l.request_id === id)?.status;
   if (isMayor) {
     add(reqs.filter(r => r.status === 'submitted').length, '{n} budget request(s) wait for your approval', '#/staff/requests');
@@ -63,11 +65,11 @@ export async function drawOverview(host, ctx, base, { goal, rows, collect, isMay
   const stage = s => reqs.filter(r => r.status === s).length, liqOpen = reqs.filter(r => ['approved', 'filed'].includes(r.status) && (!lq(r.id) || ['draft', 'returned'].includes(lq(r.id)))).length;
   const prevOpen = ok.some(e => ymManila(e.occurred_at) === pm) && !locked.has(pm);
   const duties = [
-    ['Book of accounts', pend.length || prevOpen ? 'warn' : 'ok', `${ent.length} entries in the book · ${peso(total)} on hand. ${pend.length ? pend.length + ' waiting for the Mayor to approve. ' : ''}${prevOpen ? 'Last month is not closed yet.' : 'Books are up to date.'}`, '#/staff/treasury'],
+    ['Book of accounts', pend.length || prevOpen ? 'warn' : 'ok', `${ent.length} entries in the book · ${peso(total)} on hand. ${pend.length ? pend.length + ' waiting for approval. ' : ''}${prevOpen ? 'Last month is not closed yet.' : 'Books are up to date.'}`, '#/staff/treasury'],
     ['Acknowledgments for funds received', !hasAck ? '' : unack.length ? 'warn' : 'ok', !hasAck ? 'Run the v31 SQL to track which payments already have an acknowledgment (receipt) issued.' : unack.length ? `${unack.length} approved payment${unack.length === 1 ? '' : 's'} (${peso(sum(unack))}) with no acknowledgment issued yet.` : 'Every approved payment has an acknowledgment.', null, hasAck && unack.length ? 'ack' : null],
-    ['Budgets and financial reports', stage('draft') + stage('returned') + liqOpen ? 'warn' : 'ok', `Requests: ${stage('draft')} draft · ${stage('returned')} returned · ${stage('submitted')} with the Mayor · ${stage('approved')} approved · ${stage('filed')} filed. ${liqOpen} liquidation report${liqOpen === 1 ? '' : 's'} to prepare. Reports (monthly, period, ledger) are in Treasury.`, '#/staff/requests'],
+    ['Budgets and financial reports', stage('draft') + stage('returned') + liqOpen ? 'warn' : 'ok', `Requests: ${stage('draft')} draft · ${stage('returned')} returned · ${stage('submitted')} submitted · ${stage('approved')} approved · ${stage('filed')} filed. ${liqOpen} liquidation report${liqOpen === 1 ? '' : 's'} to prepare. Reports (monthly, period, ledger) are in Treasury.`, '#/staff/requests'],
     ['Receipts and supporting documents', noPhoto.length || noBasis.length ? 'warn' : 'ok', exps.length ? `${exps.length - noPhoto.length} of ${exps.length} recent expenses have a receipt photo. ${noPhoto.length ? noPhoto.length + ' missing a photo. ' : ''}` : 'No expenses in the last 60 days.', '#/staff/treasury'],
-    ['No disbursement without approval', noBasis.length ? 'bad' : 'ok', `Every expense needs the Mayor's approval${limit > 0 ? `, and from ${peso(limit)} a budget request or approval reference` : ''}. ${noBasis.length ? noBasis.length + ' recent expense' + (noBasis.length === 1 ? '' : 's') + ' of that size ' + (noBasis.length === 1 ? 'has' : 'have') + ' none on record.' : 'No gaps found in the last 60 days.'}`, '#/staff/treasury'],
+    ['No disbursement without approval', noBasis.length ? 'bad' : 'ok', `${limit > 0 ? `An expense of ${peso(limit)} or more needs an approved budget request or an approval reference. ` : ''}Money collected for SAILS is collected by the SAILS Treasurer, never by a Class Mayor. ${noBasis.length ? noBasis.length + ' recent expense' + (noBasis.length === 1 ? '' : 's') + ' of that size ' + (noBasis.length === 1 ? 'has' : 'have') + ' none on record.' : 'No gaps found in the last 60 days.'}`, '#/staff/treasury'],
   ];
 
   /* who owes, and for how long (by the charge's due date) */
