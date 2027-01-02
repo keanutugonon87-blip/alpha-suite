@@ -782,3 +782,4 @@ html[data-theme=dark] .s-event{background:#5ED1AF}html[data-theme=dark] .s-direc
 .fin-g>div{display:flex;gap:6px;flex-wrap:wrap}
 .fin-flow summary{cursor:pointer;list-style:none}.fin-flow summary::-webkit-details-marker{display:none}
 .fin-flow ol{margin:10px 0 0;padding-left:1.2rem;display:grid;gap:6px}
+.fin-w{font-weight:700;color:var(--navy)}
